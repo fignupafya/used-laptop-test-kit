@@ -1,5 +1,6 @@
 ﻿# =====================================================================
 #  sistem_bilgisi.ps1  -  Donanim / Windows / garanti bilgileri
+#  Metinler: _sistem\dil\sistem_bilgisi.<dil>.psd1  (T 'sistem_bilgisi.*')
 # =====================================================================
 
 function Get-CihazKimligi {
@@ -15,8 +16,8 @@ function Get-CihazKimligi {
             if ($v -and $uretici -match 'LENOVO') { $model = $v }
         }
     } catch { }
-    if (-not $uretici) { $uretici = 'Bilinmeyen' }
-    if (-not $model) { $model = 'Cihaz' }
+    if (-not $uretici) { $uretici = T 'sistem_bilgisi.bilinmeyen' }
+    if (-not $model) { $model = T 'sistem_bilgisi.cihaz' }
     return @{ Uretici = $uretici; Model = $model }
 }
 
@@ -50,13 +51,21 @@ function Get-BellekTipi {
     }
 }
 
+function Format-SbTarih {
+    # WMI tarihini etkin dilin bicim ve kulturuyle yazar (TR: gg.aa.yyyy). Olmazsa ''.
+    param($Deger)
+    try { if ($Deger) { return ([datetime]$Deger).ToString((T 'sistem_bilgisi.tarih_bicimi'), $global:TT_Kultur) } } catch { }
+    return ''
+}
+
 function Invoke-SistemBilgisi {
-    $adim = 'Sistem Bilgisi'
+    $adim = T 'sistem_bilgisi.adim'
+    $okunamadi = '(' + (T 'sistem_bilgisi.okunamadi') + ')'
 
     $cs   = Get-CimGuvenli 'Win32_ComputerSystem' | Select-Object -First 1
     $csp  = Get-CimGuvenli 'Win32_ComputerSystemProduct' | Select-Object -First 1
     $bios = Get-CimGuvenli 'Win32_BIOS' | Select-Object -First 1
-    if (-not $cs -and -not $bios) { throw 'WMI bilgisi okunamadı' }
+    if (-not $cs -and -not $bios) { throw (T 'sistem_bilgisi.hata_wmi') }
 
     # --- Uretici / model / seri ---
     $uretici = ''; $model = ''; $surum = ''
@@ -64,7 +73,7 @@ function Invoke-SistemBilgisi {
     if ($csp) { $surum = Get-Temiz $csp.Version }
     $modelGoster = $model
     if ($surum -and $surum -ne $model -and $surum -notmatch '^\d+(\.\d+)*$') { $modelGoster = "$surum ($model)" }
-    if (-not $modelGoster) { $modelGoster = '(okunamadı)' }
+    if (-not $modelGoster) { $modelGoster = $okunamadi }
 
     $seri = ''
     if ($bios) { $seri = Get-Temiz $bios.SerialNumber }
@@ -72,19 +81,19 @@ function Invoke-SistemBilgisi {
     $global:TT.SeriNo = $seri
     $global:TT.Uretici = $uretici
 
-    Write-Bolum 'Cihaz'
-    Write-Satir 'Üretici' ($(if ($uretici) { $uretici } else { '(okunamadı)' }))
+    $etSeri = T 'sistem_bilgisi.seri_no'
+    Write-Bolum (T 'sistem_bilgisi.cihaz')
+    Write-Satir (T 'sistem_bilgisi.uretici') ($(if ($uretici) { $uretici } else { $okunamadi }))
     Write-Satir 'Model' $modelGoster
-    Write-Satir 'Seri numarası' ($(if ($seri) { $seri } else { '(BIOS''ta kayıtlı değil)' })) 'Yellow'
-    Set-Cihaz 'Üretici' $uretici
+    Write-Satir $etSeri ($(if ($seri) { $seri } else { T 'sistem_bilgisi.seri_biosta_yok' })) 'Yellow'
+    Set-Cihaz (T 'sistem_bilgisi.uretici') $uretici
     Set-Cihaz 'Model' $modelGoster
-    Set-Cihaz 'Seri numarası' $seri
+    Set-Cihaz $etSeri $seri
 
     # --- BIOS ---
     try {
         if ($bios) {
-            $bt = ''
-            try { if ($bios.ReleaseDate) { $bt = ([datetime]$bios.ReleaseDate).ToString('dd.MM.yyyy') } } catch { }
+            $bt = Format-SbTarih $bios.ReleaseDate
             $bs = ([string]$bios.SMBIOSBIOSVersion).Trim()
             $btxt = $bs; if ($bt) { $btxt = "$bs  ·  $bt" }
             Write-Satir 'BIOS' $btxt
@@ -93,16 +102,16 @@ function Invoke-SistemBilgisi {
     } catch { }
 
     # --- Islemci ---
-    Write-Bolum 'İşlemci ve Bellek'
+    Write-Bolum (T 'sistem_bilgisi.bolum_islemci')
     try {
         $cpular = Get-CimGuvenli 'Win32_Processor'
         foreach ($c in $cpular) {
             $ad = (([string]$c.Name) -replace '\s+', ' ').Trim()
-            $det = "$($c.NumberOfCores) çekirdek / $($c.NumberOfLogicalProcessors) iş parçacığı"
+            $det = T 'sistem_bilgisi.cekirdek' ([string]$c.NumberOfCores) ([string]$c.NumberOfLogicalProcessors)
             if ([double]$c.MaxClockSpeed -gt 0) { $det += ' · ' + (Format-Sayi ([double]$c.MaxClockSpeed / 1000.0) 2) + ' GHz' }
-            Write-Satir 'İşlemci' $ad
+            Write-Satir (T 'sistem_bilgisi.islemci') $ad
             Write-Not ("                          " + $det)
-            Set-Cihaz 'İşlemci' "$ad ($det)"
+            Set-Cihaz (T 'sistem_bilgisi.islemci') "$ad ($det)"
         }
     } catch { }
 
@@ -113,8 +122,8 @@ function Invoke-SistemBilgisi {
         foreach ($m in $moduller) { $toplam += [double]$m.Capacity }
         if ($toplam -le 0 -and $cs) { $toplam = [double]$cs.TotalPhysicalMemory }
         $toplamGb = [Math]::Round($toplam / 1GB, 0)
-        Write-Satir 'Toplam RAM' "$toplamGb GB"
-        Set-Cihaz 'Toplam RAM' "$toplamGb GB"
+        Write-Satir (T 'sistem_bilgisi.toplam_ram') "$toplamGb GB"
+        Set-Cihaz (T 'sistem_bilgisi.toplam_ram') "$toplamGb GB"
 
         # Modul bilgileri. Lehimli tespiti: LPDDR turu (her zaman lehimli) veya lehimli yonga
         # bicim faktoru (Win32 FormFactor 9 = TSOP, 10 = "row of chips", 15 = kalip). 8 = DIMM, 12 = SODIMM takilabilir.
@@ -130,17 +139,17 @@ function Invoke-SistemBilgisi {
             $ff = -1; try { if ($null -ne $m.FormFactor) { $ff = [int]$m.FormFactor } } catch { }
             $lehimli = ($tip -like 'LP*') -or ($ff -in 9, 10, 15)
             $yuva = (([string]$m.DeviceLocator).Trim() + ' ' + ([string]$m.BankLabel).Trim()).Trim()
-            if (-not $yuva) { $yuva = 'Yuva ?' }
+            if (-not $yuva) { $yuva = T 'sistem_bilgisi.yuva_bilinmiyor' }
             $uret = (Get-Temiz $m.Manufacturer)
             $parca = (Get-Temiz $m.PartNumber)
             $ozet = $(if ($kapB -ge 1GB) { "$([Math]::Round($kapB / 1GB, 0)) GB" } elseif ($kapB -gt 0) { "$([Math]::Round($kapB / 1MB, 0)) MB" } else { "? GB" })
             if ($tip) { $ozet += " $tip" }
             if ($hiz -gt 0) {
                 $ozet += " · $hiz MT/s"
-                if ($azHiz -gt $hiz) { $ozet += " (modül desteği $azHiz MT/s)" }
+                if ($azHiz -gt $hiz) { $ozet += ' (' + (T 'sistem_bilgisi.modul_destegi' ([string]$azHiz)) + ')' }
             }
             if ($uret -or $parca) { $ozet += (" · $uret $parca" -replace '\s+', ' ').TrimEnd() }
-            if ($lehimli) { $ozet += ' · lehimli' }
+            if ($lehimli) { $ozet += ' · ' + (T 'sistem_bilgisi.lehimli') }
             $kayitlar += [pscustomobject]@{ Yuva = $yuva; Ozet = $ozet; Lehimli = $lehimli; Lp = ($tip -like 'LP*') }
         }
         $modulMetin = @()
@@ -148,15 +157,13 @@ function Invoke-SistemBilgisi {
         foreach ($g in $esGruplar) {
             if ($g.Count -gt 2) {
                 # Ayni ozellikte cok sayida birim (lehimli LPDDR kanallari vb.): tek satir
-                $s = "$($g.Count) x $($g.Name)"
+                $satirlar = @("$($g.Count) x $($g.Name)")
+            } else {
+                $satirlar = @($g.Group | ForEach-Object { "$($_.Yuva) : $($_.Ozet)" })
+            }
+            foreach ($s in $satirlar) {
                 $modulMetin += $s
                 Write-Not ("    • " + $s)
-            } else {
-                foreach ($k in $g.Group) {
-                    $s = "$($k.Yuva) : $($k.Ozet)"
-                    $modulMetin += $s
-                    Write-Not ("    • " + $s)
-                }
             }
         }
         $lp = (@($kayitlar | Where-Object { $_.Lp }).Count -gt 0)
@@ -179,50 +186,50 @@ function Invoke-SistemBilgisi {
         $dolu = $kayitlar.Count
         $yuvaTxt = ''; $bos = $null
         if ($tumuLehimli) {
-            $yuvaTxt = 'takılabilir yuva yok (tüm bellek anakarta lehimli)'
+            $yuvaTxt = T 'sistem_bilgisi.yuva_yok_lehimli'
         } elseif ($yuvaSayisi -gt 0 -and $dolu -le $yuvaSayisi) {
             $bos = $yuvaSayisi - $dolu
-            $yuvaTxt = "toplam $yuvaSayisi · dolu $dolu · boş $bos"
-            if ($lehimliSayi -gt 0) { $yuvaTxt += " ($lehimliSayi birim lehimli)" }
+            $yuvaTxt = T 'sistem_bilgisi.yuva_ozet' $yuvaSayisi $dolu $bos
+            if ($lehimliSayi -gt 0) { $yuvaTxt += ' (' + (T 'sistem_bilgisi.yuva_lehimli_birim' ([string]$lehimliSayi)) + ')' }
         } else {
             # Yuva sayisi bildirilmiyor veya tutarsiz (dolu > toplam): yalnizca dolu sayisi
-            $yuvaTxt = "dolu $dolu (toplam yuva sayısı güvenilir okunamadı)"
+            $yuvaTxt = T 'sistem_bilgisi.yuva_guvenilmez' ([string]$dolu)
         }
-        Write-Satir 'RAM yuvaları' $yuvaTxt
+        Write-Satir (T 'sistem_bilgisi.ram_yuvalari') $yuvaTxt
 
         $azamiTxt = ''
         $azamiB = $azamiKb * 1KB
         if ($azamiB -ge 1GB -and $azamiB -le 16TB -and $azamiB -ge ($toplam * 0.99)) {
             $azamiTxt = Format-Boyut $azamiB
-            Write-Satir 'Desteklenen en çok' ($azamiTxt + ' (BIOS bildirimi)')
+            Write-Satir (T 'sistem_bilgisi.desteklenen_en_cok') ($azamiTxt + ' (' + (T 'sistem_bilgisi.bios_bildirimi') + ')')
         }
 
         $notlar = @()
-        if ($tumuLehimli -and $lp) { $notlar += 'LPDDR bellek anakarta lehimlidir; sonradan yükseltilemez.' }
-        elseif ($tumuLehimli) { $notlar += 'Bellek anakarta lehimli görünüyor; sonradan yükseltilemez.' }
-        elseif ($null -ne $bos -and $bos -gt 0) { $notlar += "Boş yuva var: RAM yükseltilebilir (BIOS'un bildirdiği $yuvaSayisi yuvadan $bos tanesi boş)." }
-        elseif ($null -ne $bos -and $bos -eq 0 -and $takilabilirSayi -gt 0) { $notlar += 'Tüm yuvalar dolu; yükseltme için mevcut modül değiştirilmeli.' }
-        if ($azamiTxt -and -not $tumuLehimli) { $notlar += "BIOS'un bildirdiği en yüksek kapasite: $azamiTxt" }
-        if (-not $tumuLehimli) { $notlar += 'Yuva sayısı BIOS kaydından okunur; bazı laptoplarda hatalı olabilir ve bir kısım RAM anakarta lehimli olabilir.' }
+        if ($tumuLehimli -and $lp) { $notlar += T 'sistem_bilgisi.not_lpddr_lehimli' }
+        elseif ($tumuLehimli) { $notlar += T 'sistem_bilgisi.not_lehimli' }
+        elseif ($null -ne $bos -and $bos -gt 0) { $notlar += T 'sistem_bilgisi.not_bos_yuva' $yuvaSayisi $bos }
+        elseif ($null -ne $bos -and $bos -eq 0 -and $takilabilirSayi -gt 0) { $notlar += T 'sistem_bilgisi.not_yuvalar_dolu' }
+        if ($azamiTxt -and -not $tumuLehimli) { $notlar += T 'sistem_bilgisi.not_azami' $azamiTxt }
+        if (-not $tumuLehimli) { $notlar += T 'sistem_bilgisi.not_yuva_bios' }
         $not = ($notlar -join ' · ')
 
-        Set-Cihaz 'RAM modülleri' ($modulMetin -join ' | ')
-        Set-Cihaz 'RAM yuvaları' $yuvaTxt
+        Set-Cihaz (T 'sistem_bilgisi.ram_modulleri') ($modulMetin -join ' | ')
+        Set-Cihaz (T 'sistem_bilgisi.ram_yuvalari') $yuvaTxt
         $tipler = @($moduller | ForEach-Object { try { Get-BellekTipi ([int]$_.SMBIOSMemoryType) } catch { '' } } | Where-Object { $_ } | Select-Object -Unique)
         $ramDeger = "RAM $toplamGb GB"
         if ($tipler.Count -gt 0) { $ramDeger += ' ' + ($tipler -join '/') }
-        if ($tumuLehimli) { $ramDeger += ' (anakarta lehimli)' }
+        if ($tumuLehimli) { $ramDeger += ' (' + (T 'sistem_bilgisi.anakarta_lehimli') + ')' }
         else {
-            $ramDeger += ' · ' + $dolu + ' modül'
+            $ramDeger += ' · ' + (T 'sistem_bilgisi.ram_modul_sayisi' ([string]$dolu))
             if ($null -ne $bos) {
-                if ($bos -gt 0) { $ramDeger += " · $yuvaSayisi yuvadan $bos boş (yükseltilebilir)" } else { $ramDeger += " · $yuvaSayisi yuvanın tamamı dolu" }
+                if ($bos -gt 0) { $ramDeger += ' · ' + (T 'sistem_bilgisi.ram_bos_yuva' $yuvaSayisi $bos) } else { $ramDeger += ' · ' + (T 'sistem_bilgisi.ram_yuvalar_dolu' ([string]$yuvaSayisi)) }
             }
         }
-        Add-Sonuc -Adim 'RAM' -Durum 'BILGI' -Deger $ramDeger -Not $not
+        Add-Sonuc -Adim (T 'sistem_bilgisi.adim_ram') -Durum 'BILGI' -Deger $ramDeger -Not $not
     } catch { }
 
     # --- Ekran karti / ekran ---
-    Write-Bolum 'Ekran Kartı ve Ekran'
+    Write-Bolum (T 'sistem_bilgisi.bolum_ekran')
     try {
         $gpular = Get-CimGuvenli 'Win32_VideoController'
         $gpuAd = @()
@@ -231,18 +238,18 @@ function Invoke-SistemBilgisi {
             $ad = ([string]$g.Name).Trim()
             if (-not $ad) { continue }
             $gpuAd += $ad
-            Write-Satir 'Ekran kartı' $ad
-            if ($g.DriverVersion) { Write-Not ("                          sürücü: " + $g.DriverVersion) }
+            Write-Satir (T 'sistem_bilgisi.ekran_karti') $ad
+            if ($g.DriverVersion) { Write-Not ("                          " + (T 'sistem_bilgisi.surucu' ([string]$g.DriverVersion))) }
             if ($g.CurrentHorizontalResolution) {
                 $r = "$($g.CurrentHorizontalResolution) x $($g.CurrentVerticalResolution)"
                 if ($g.CurrentRefreshRate) { $r += " @ $($g.CurrentRefreshRate) Hz" }
                 $cozunurluk += $r
             }
         }
-        Set-Cihaz 'Ekran kartı' ($gpuAd -join ' | ')
+        Set-Cihaz (T 'sistem_bilgisi.ekran_karti') ($gpuAd -join ' | ')
         if ($cozunurluk.Count -gt 0) {
-            Write-Satir 'Çözünürlük' ($cozunurluk -join ' | ')
-            Set-Cihaz 'Ekran çözünürlüğü' ($cozunurluk -join ' | ')
+            Write-Satir (T 'sistem_bilgisi.cozunurluk') ($cozunurluk -join ' | ')
+            Set-Cihaz (T 'sistem_bilgisi.ekran_cozunurlugu') ($cozunurluk -join ' | ')
         }
     } catch { }
 
@@ -266,23 +273,23 @@ function Invoke-SistemBilgisi {
             if ($t) { $panel += $t }
         }
         if ($panel.Count -gt 0) {
-            Write-Satir 'Ekran paneli' ($panel -join ' | ')
-            Set-Cihaz 'Ekran paneli' ($panel -join ' | ')
+            Write-Satir (T 'sistem_bilgisi.ekran_paneli') ($panel -join ' | ')
+            Set-Cihaz (T 'sistem_bilgisi.ekran_paneli') ($panel -join ' | ')
         }
     } catch { }
 
     # --- Diskler (ozet) ---
-    Write-Bolum 'Diskler'
+    Write-Bolum (T 'sistem_bilgisi.diskler')
     try {
         $diskOzet = @()
         foreach ($d in @(Get-DepolamaDiskleri)) {
             $t = "$($d.Ad) · $(Format-Boyut $d.Boyut) · $(Get-DiskTuru $d) · $(Get-BusAdi $d.Bus)"
-            if (Get-DiskHaricSebebi $d) { $t += ' (harici / çıkarılabilir)' }
+            if (Get-DiskHaricSebebi $d) { $t += ' (' + (T 'sistem_bilgisi.harici_cikarilabilir') + ')' }
             $diskOzet += $t
             Write-Satir 'Disk' $t
         }
-        if ($diskOzet.Count -eq 0) { Write-Satir 'Disk' '(okunamadı)' }
-        Set-Cihaz 'Diskler' ($diskOzet -join ' | ')
+        if ($diskOzet.Count -eq 0) { Write-Satir 'Disk' $okunamadi }
+        Set-Cihaz (T 'sistem_bilgisi.diskler') ($diskOzet -join ' | ')
     } catch { }
 
     # --- Windows ---
@@ -291,43 +298,46 @@ function Invoke-SistemBilgisi {
         $os = Get-CimGuvenli 'Win32_OperatingSystem' | Select-Object -First 1
         $w = "$($global:TT.WinAd) $($global:TT.WinSurum)"
         if ($os -and $os.Caption) { $w = "$($os.Caption) $($global:TT.WinSurum)" }
-        $w = ("$w (derleme $($global:TT.Derleme), $($global:TT.Mimari))" -replace '\s+', ' ').Trim()
-        Write-Satir 'Sürüm' $w
+        $w = ((T 'sistem_bilgisi.windows_surum' $w ([string]$global:TT.Derleme) ([string]$global:TT.Mimari)) -replace '\s+', ' ').Trim()
+        Write-Satir (T 'sistem_bilgisi.surum') $w
         Set-Cihaz 'Windows' $w
         if ($os) {
-            try {
-                $kur = ([datetime]$os.InstallDate).ToString('dd.MM.yyyy')
-                Write-Satir 'Kurulum tarihi' $kur
-                Set-Cihaz 'Windows kurulum tarihi' $kur
-            } catch { }
+            $kur = Format-SbTarih $os.InstallDate
+            if ($kur) {
+                Write-Satir (T 'sistem_bilgisi.kurulum_tarihi') $kur
+                Set-Cihaz (T 'sistem_bilgisi.windows_kurulum_tarihi') $kur
+            }
         }
     } catch { }
 
     # Etkinlestirme durumu
     try {
-        Write-Renkli '    Etkinleştirme durumu sorgulanıyor...' 'DarkGray'
+        $adimEtk = T 'sistem_bilgisi.adim_etkinlestirme'
+        $etEtk = T 'sistem_bilgisi.etkinlestirme'
+        Write-Renkli ('    ' + (T 'sistem_bilgisi.etkinlestirme_sorgu')) 'DarkGray'
         $lis = Get-CimGuvenli 'SoftwareLicensingProduct' 'root\cimv2' "ApplicationID='55c92734-d682-4d71-983e-d6ec3f16059f' AND PartialProductKey IS NOT NULL" -ZamanAsimiSn 45
         $lis = @($lis | Where-Object { $_.Name -match 'Windows' })
         if ($lis.Count -eq 0) {
-            Add-Sonuc -Adim 'Windows etkinleştirme' -Durum 'BILGI' -Deger 'Etkinleştirme durumu okunamadı'
-            Set-Cihaz 'Etkinleştirme' 'okunamadı'
+            Add-Sonuc -Adim $adimEtk -Durum 'BILGI' -Deger (T 'sistem_bilgisi.etkinlestirme_okunamadi')
+            Set-Cihaz $etEtk (T 'sistem_bilgisi.okunamadi')
         } else {
             $l = $lis | Sort-Object LicenseStatus | Select-Object -First 1
-            $durumlar = @{ 0 = 'Lisanssız'; 1 = 'Lisanslı (etkin)'; 2 = 'İlk kullanım süresi'; 3 = 'Ek süre'; 4 = 'Orijinal olmayan ek süre'; 5 = 'Bildirim modu'; 6 = 'Uzatılmış süre' }
             $ls = [int]$l.LicenseStatus
-            $txt = $durumlar[$ls]; if (-not $txt) { $txt = "durum $ls" }
+            $txt = ''
+            if ($ls -ge 0 -and $ls -le 6) { $txt = T ('sistem_bilgisi.lisans_' + $ls) }
+            if (-not $txt) { $txt = T 'sistem_bilgisi.lisans_durum' ([string]$ls) }
             $kanal = ''
-            try { if ($l.ProductKeyChannel) { $kanal = " · kanal: $($l.ProductKeyChannel)" } } catch { }
-            if ($ls -eq 1) { Add-Sonuc -Adim 'Windows etkinleştirme' -Durum 'IYI' -Deger "Windows etkin: $txt$kanal" }
-            else           { Add-Sonuc -Adim 'Windows etkinleştirme' -Durum 'DIKKAT' -Deger "Windows etkinleştirme: $txt$kanal" }
-            Set-Cihaz 'Etkinleştirme' "$txt$kanal"
+            try { if ($l.ProductKeyChannel) { $kanal = ' · ' + (T 'sistem_bilgisi.kanal' ([string]$l.ProductKeyChannel)) } } catch { }
+            if ($ls -eq 1) { Add-Sonuc -Adim $adimEtk -Durum 'IYI' -Deger (T 'sistem_bilgisi.windows_etkin' "$txt$kanal") }
+            else           { Add-Sonuc -Adim $adimEtk -Durum 'DIKKAT' -Deger ($adimEtk + ': ' + "$txt$kanal") }
+            Set-Cihaz $etEtk "$txt$kanal"
         }
         $svc = Get-CimGuvenli 'SoftwareLicensingService' | Select-Object -First 1
         if ($svc -and $svc.OA3xOriginalProductKey) {
             $ac = ''
             if ($svc.OA3xOriginalProductKeyDescription) { $ac = " ($($svc.OA3xOriginalProductKeyDescription))" }
-            Write-Not ("BIOS'ta gömülü Windows lisans anahtarı mevcut" + $ac)
-            Set-Cihaz 'BIOS OEM lisansı' ("mevcut" + $ac)
+            Write-Not ((T 'sistem_bilgisi.oem_anahtar') + $ac)
+            Set-Cihaz (T 'sistem_bilgisi.bios_oem_lisansi') ((T 'sistem_bilgisi.mevcut') + $ac)
         }
     } catch { }
 
@@ -343,51 +353,54 @@ function Invoke-SistemBilgisi {
         $dom = ($ds -match '^\s*DomainJoined\s*:\s*YES').Count -gt 0
         $ent = ($ds -match '^\s*EnterpriseJoined\s*:\s*YES').Count -gt 0
         if ($cs -and $cs.PartOfDomain -eq $true) { $dom = $true }
+        $adimKurumsal = T 'guvenlik.adim_kurumsal'
+        $etKurumsal = T 'sistem_bilgisi.kurumsal_yonetim'
         $bag = @()
         if ($aad) { $bag += 'Azure AD (Entra ID)' }
-        if ($dom) { $bag += 'Etki alanı (domain)' }
-        if ($ent) { $bag += 'Kurumsal kayıt' }
+        if ($dom) { $bag += T 'sistem_bilgisi.etki_alani' }
+        if ($ent) { $bag += $adimKurumsal }
         if ($bag.Count -gt 0) {
-            Write-Satir 'Kurumsal yönetim' ($bag -join ', ')
-            Set-Cihaz 'Kurumsal yönetim' ($bag -join ', ')
+            Write-Satir $etKurumsal ($bag -join ', ')
+            Set-Cihaz $etKurumsal ($bag -join ', ')
         } elseif ($ds.Count -gt 0) {
-            Set-Cihaz 'Kurumsal yönetim' 'bağlı değil'
+            Set-Cihaz $etKurumsal (T 'sistem_bilgisi.bagli_degil')
         } else {
-            Set-Cihaz 'Kurumsal yönetim' 'okunamadı'
+            Set-Cihaz $etKurumsal (T 'sistem_bilgisi.okunamadi')
         }
         # Guvenlik modulu yuklenemediyse eski degerlendirme satiri korunur (tek kaynak olsun diye yalnizca bu durumda)
         if (-not (Get-Command Invoke-GuvenlikKontrolu -ErrorAction SilentlyContinue)) {
             if ($bag.Count -gt 0) {
-                Add-Sonuc -Adim 'Kurumsal kayıt' -Durum 'DIKKAT' -Deger ('Cihaz kurumsal dizine bağlı: ' + ($bag -join ', ')) -Not 'Kurumsal kayıtlı cihazlar sıfırlamadan sonra kuruluş hesabı isteyebilir.'
+                Add-Sonuc -Adim $adimKurumsal -Durum 'DIKKAT' -Deger (T 'sistem_bilgisi.kurumsal_bagli' ($bag -join ', ')) -Not (T 'sistem_bilgisi.kurumsal_not')
             } elseif ($ds.Count -gt 0) {
-                Add-Sonuc -Adim 'Kurumsal kayıt' -Durum 'IYI' -Deger 'Cihaz bir kuruluş dizinine bağlı görünmüyor'
+                Add-Sonuc -Adim $adimKurumsal -Durum 'IYI' -Deger (T 'sistem_bilgisi.kurumsal_yok')
             }
         }
     } catch { }
 
     # --- Seri / genel sonuc ---
     if ($seri) {
-        Add-Sonuc -Adim 'Sistem Bilgisi' -Durum 'BILGI' -Deger "$uretici $modelGoster · seri: $seri"
+        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger (T 'sistem_bilgisi.ozet_seri' $uretici $modelGoster $seri)
     } else {
-        Add-Sonuc -Adim 'Sistem Bilgisi' -Durum 'DIKKAT' -Deger "$uretici $modelGoster · BIOS'ta seri numarası kayıtlı değil" -Not 'Anakart değişimi sonrasında seri alanı boş kalabilir.'
+        Add-Sonuc -Adim $adim -Durum 'DIKKAT' -Deger (T 'sistem_bilgisi.ozet_seri_yok' $uretici $modelGoster) -Not (T 'sistem_bilgisi.seri_yok_not')
     }
 
     # --- Garanti ---
     try {
         $url = Get-GarantiAdresi -Uretici $uretici -Seri $seri
         if ($url) {
-            Write-Bolum 'Garanti Sorgusu' 'Cyan'
-            Write-Satir 'Sorgu adresi' $url 'Cyan'
-            Write-Satir 'Seri numarası' ($(if ($seri) { $seri } else { '(yok)' })) 'Yellow'
-            Add-Sonuc -Adim 'Garanti sorgusu' -Durum 'BILGI' -Deger "Garanti sorgu adresi: $url" -Not "Seri: $seri" -Sessiz
-            Set-Cihaz 'Garanti sorgu adresi' $url
-            $c = Read-EH 'Garanti sayfasını tarayıcıda açayım mı? (seri no panoya kopyalanır)'
+            $etAdres = T 'sistem_bilgisi.garanti_adresi'
+            Write-Bolum (T 'sistem_bilgisi.bolum_garanti') 'Cyan'
+            Write-Satir (T 'sistem_bilgisi.sorgu_adresi') $url 'Cyan'
+            Write-Satir $etSeri ($(if ($seri) { $seri } else { '(' + (T 'sistem_bilgisi.yok') + ')' })) 'Yellow'
+            Add-Sonuc -Adim (T 'sistem_bilgisi.adim_garanti') -Durum 'BILGI' -Deger ($etAdres + ': ' + $url) -Not ((T 'sistem_bilgisi.garanti_seri') + ': ' + $seri) -Sessiz
+            Set-Cihaz $etAdres $url
+            $c = Read-EH (T 'sistem_bilgisi.garanti_soru')
             if ($c -eq 'E') {
-                try { if ($seri) { Set-Clipboard -Value $seri -ErrorAction Stop; Write-Not 'Seri numarası panoya kopyalandı — sayfada Ctrl+V ile yapıştırabilirsin.' } } catch { }
-                try { Open-Sayfa $url } catch { Write-Rozet 'ATLANDI' ('Tarayıcı açılamadı – ' + (Get-KisaHata $_)) }
+                try { if ($seri) { Set-Clipboard -Value $seri -ErrorAction Stop; Write-Not (T 'sistem_bilgisi.pano') } } catch { }
+                try { Open-Sayfa $url } catch { Write-Rozet 'ATLANDI' (T 'sistem_bilgisi.tarayici_acilamadi' (Get-KisaHata $_)) }
             }
         } else {
-            Write-Not 'Bu üretici için hazır garanti sorgu adresi yok; üreticinin destek sitesinde seri numarasıyla sorgulanabilir.'
+            Write-Not (T 'sistem_bilgisi.garanti_yok')
         }
     } catch { }
 }

@@ -5,7 +5,23 @@
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0f141b">
-<title>Fiziksel Kontrol Listesi</title>
+<title data-i18n="title">Fiziksel Kontrol Listesi</title>
+<script src="_sistem/test_sayfalari/dil.js"></script>
+<script>
+/* Dil (TR / EN) - bilerek eski sözdizimiyle yazıldı. Sıra: 1) kullanıcının seçimi (localStorage 'tt_dil'),
+   2) dil.js (window.TT_DIL; telefonda tek başına açılınca yoktur), 3) tarayıcı dili. */
+(function(){
+  var d = null, n = '';
+  try{ d = window.localStorage ? window.localStorage.getItem('tt_dil') : null; }catch(e){ d = null; }
+  if(d !== 'tr' && d !== 'en') d = (window.TT_DIL === 'tr' || window.TT_DIL === 'en') ? window.TT_DIL : null;
+  if(!d){
+    try{ n = String(navigator.language || navigator.userLanguage || navigator.browserLanguage || ''); }catch(e2){}
+    d = n.toLowerCase().indexOf('tr') === 0 ? 'tr' : 'en';
+  }
+  window.TTDil = {dil: d};
+  try{ document.documentElement.lang = d; }catch(e3){}
+})();
+</script>
 <script>
 /* Uyumluluk denetimi - bilerek eski (ES3) sözdizimiyle yazıldı */
 (function(){
@@ -33,9 +49,11 @@
       var el = document.getElementById('hata'); if(!el) return;
       var m = ''; if(err){ m = err.message ? err.message : String(err); }
       while(el.firstChild) el.removeChild(el.firstChild);
-      var b = document.createElement('b'); b.appendChild(document.createTextNode('Sayfada bir hata oluştu. '));
+      var en = false; try{ en = window.TTDil.dil === 'en'; }catch(e1){}
+      var b = document.createElement('b'); b.appendChild(document.createTextNode(en ? 'An error occurred on the page. ' : 'Sayfada bir hata oluştu. '));
       el.appendChild(b);
-      el.appendChild(document.createTextNode('Sayfayı yenileyin; sorun sürerse sayfayı Edge veya Chrome ile açın.' + (m ? ' (Ayrıntı: ' + m + ')' : '')));
+      el.appendChild(document.createTextNode(en ? 'Reload the page; if the problem persists, open it in Edge or Chrome.' + (m ? ' (Details: ' + m + ')' : '')
+        : 'Sayfayı yenileyin; sorun sürerse sayfayı Edge veya Chrome ile açın.' + (m ? ' (Ayrıntı: ' + m + ')' : '')));
       el.style.display = 'block';
     }catch(e){}
   };
@@ -57,6 +75,14 @@
   .top{display:flex;align-items:center;gap:12px}
   .progress{flex:1;height:14px;background:#121922;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
   .progress i{display:block;height:100%;width:0;background:var(--ok);transition:width .25s}
+  .hrow{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+  .ttdil{flex:none;display:flex;margin-top:4px;border:1px solid var(--line);border-radius:8px;overflow:hidden;opacity:.75}
+  .ttdil:hover{opacity:1}
+  .ttdil button{font-size:12px;font-weight:600;line-height:1;padding:5px 8px;border:0;border-radius:0;background:transparent;color:var(--muted)}
+  .ttdil button+button{border-left:1px solid var(--line)}
+  .ttdil button:hover{color:#fff}
+  .ttdil button.on{background:#163a5c;color:#fff}
+  html.nogap .hrow>h1{margin-right:10px}
   .pct{font-weight:700;min-width:6.5em;text-align:right;font-variant-numeric:tabular-nums;font-size:1rem}
   button{font:inherit;font-size:.95rem;padding:9px 14px;border-radius:10px;border:1px solid var(--line);background:var(--key);color:var(--text);cursor:pointer}
   button:hover{border-color:var(--accent)}
@@ -113,29 +139,32 @@
 </style>
 </head>
 <body>
-<div class="unsup" id="unsup">Bu tarayıcı desteklenmiyor, sayfayı Edge veya Chrome ile aç.<small>Dosyaya sağ tıklayıp <b>Birlikte aç → Microsoft Edge</b> seçilebilir. JavaScript kapalıysa da bu mesaj görünür.</small></div>
-<div class="hata" id="hata" title="Kapatmak için tıklayın" onclick="this.style.display='none'"></div>
+<div class="unsup" id="unsup">Bu tarayıcı desteklenmiyor, sayfayı Edge veya Chrome ile aç.<small>Dosyaya sağ tıklayıp <b>Birlikte aç → Microsoft Edge</b> seçilebilir. JavaScript kapalıysa da bu mesaj görünür.</small><span lang="en" style="display:block;margin-top:12px">This browser is not supported; open the page in Edge or Chrome.<small>Right-click the file and choose <b>Open with → Microsoft Edge</b>. This message also appears if JavaScript is disabled.</small></span></div>
+<div class="hata" id="hata" title="Kapatmak için tıklayın" data-i18n-title="kapat" onclick="this.style.display='none'"></div>
 <div class="wrap app">
   <header>
-    <h1>Fiziksel Kontrol Listesi</h1>
+    <div class="hrow">
+      <h1 data-i18n="title">Fiziksel Kontrol Listesi</h1>
+      <div class="ttdil" id="ttdil" role="group" aria-label="Dil" data-i18n-aria="dil"><button type="button" data-dil="tr" lang="tr" title="Türkçe">TR</button><button type="button" data-dil="en" lang="en" title="English">EN</button></div>
+    </div>
     <div class="top">
       <div class="progress"><i id="bar"></i></div>
       <div class="pct" id="pct">0 / 0</div>
     </div>
     <div class="tools">
-      <button id="openAll">Tümünü aç</button>
-      <button id="closeAll">Tümünü kapat</button>
-      <button id="reset">Sıfırla</button>
+      <button id="openAll" data-i18n="openAll">Tümünü aç</button>
+      <button id="closeAll" data-i18n="closeAll">Tümünü kapat</button>
+      <button id="reset" data-i18n="reset">Sıfırla</button>
     </div>
-    <div class="store" id="storeNote">Bu tarayıcıda kayıt yapılamıyor; işaretler ve notlar yalnızca sayfa açık kaldığı sürece tutulur.</div>
+    <div class="store" id="storeNote" data-i18n="storeNote">Bu tarayıcıda kayıt yapılamıyor; işaretler ve notlar yalnızca sayfa açık kaldığı sürece tutulur.</div>
   </header>
 
   <div id="list"></div>
 
   <section id="notesSec">
-    <h2><span>Durum notları</span> <span class="c"></span></h2>
+    <h2><span data-i18n="notlar">Durum notları</span> <span class="c"></span></h2>
     <div class="items notes">
-      <textarea id="notes" placeholder="Gözlemlerinizi buraya yazın (ör. sol menteşe biraz gevşek, sağ USB tanınmadı)…"></textarea>
+      <textarea id="notes" data-i18n-placeholder="notesPh" placeholder="Gözlemlerinizi buraya yazın (ör. sol menteşe biraz gevşek, sağ USB tanınmadı)…"></textarea>
       <div class="saved" id="saved"></div>
     </div>
   </section>
@@ -147,86 +176,115 @@
   if(!window.sayfaDestekli) return;
 
   function init(){
+  // İşaretler madde kimliğiyle (bölüm id + sıra) saklanır; dil değişince işaretler korunur
   var KEY = 'ikinciel_kontrol_v1', NKEY = 'ikinciel_kontrol_notlar_v1';
+
+  // Dil: sabit metinlerin Türkçesi HTML'de (data-i18n), İngilizcesi burada; maddeler DATA içinde iki dilli
+  var D = window.TTDil || {dil: 'tr'};
+  var M = {
+    tr: {
+      sor: 'Tüm işaretler ve notlar silinsin mi?',
+      kaydedildi: 'Kaydedildi',
+      kayitYok: 'Bu tarayıcıda kalıcı kayıt yapılamıyor; not sayfa açıkken tutuluyor.'
+    },
+    en: {
+      title: 'Physical Checklist',
+      dil: 'Language',
+      kapat: 'Click to close',
+      openAll: 'Expand all',
+      closeAll: 'Collapse all',
+      reset: 'Reset',
+      storeNote: 'This browser cannot save data; checks and notes are kept only while the page stays open.',
+      notlar: 'Condition notes',
+      notesPh: 'Write your observations here (e.g. left hinge slightly loose, right USB port not recognized)…',
+      sor: 'Clear all checks and notes?',
+      kaydedildi: 'Saved',
+      kayitYok: 'This browser cannot save permanently; the note is kept while the page is open.'
+    }
+  };
+  function T(k){ var v = M[D.dil] && M[D.dil][k]; return (v === undefined || v === null) ? M.tr[k] : v; }
+  function L(tr, en){ return D.dil === 'en' && en ? en : tr; }
+  var yenile = []; // dil değişince çalışacak güncellemeler
+  function bagla(el, tr, en){ var f = function(){ el.textContent = L(tr, en); }; f(); yenile.push(f); }
   var DATA = [
-    {id:'kasa', t:'Dış kasa', items:[
-      ['Çatlak / kırık','Köşeler, menteşe çevresi ve port kenarları; ince saç çatlakları ışığa tutarak bakın.'],
-      ['Ezik ve darbe izi','Özellikle köşelerde; ezik, düşme izi olabilir.'],
-      ['Eksik veya yalama vida','Alt kasadaki tüm vidalar yerinde mi, başları bozulmuş mu?'],
-      ['Vida çevresinde açılma izi','Vida başlarında çizik veya boya kalkması, kasanın açıldığını gösterebilir.'],
-      ['Alt kasa lastik ayaklar','Eksik ya da yapıştırılmış ayak var mı; düz zeminde sallanıyor mu?'],
-      ['Garanti / üretici etiketleri','Alt kasadaki etiketler okunur durumda ve sağlam mı?'],
-      ['Kasa birleşim yerleri','Üst ve alt kasa arasında açıklık veya kalkma var mı?']
+    {id:'kasa', t:'Dış kasa', te:'Outer case', items:[
+      ['Çatlak / kırık','Köşeler, menteşe çevresi ve port kenarları; ince saç çatlakları ışığa tutarak bakın.', 'Cracks / breaks', 'Corners, around the hinges and port edges; hold it against the light to spot hairline cracks.'],
+      ['Ezik ve darbe izi','Özellikle köşelerde; ezik, düşme izi olabilir.', 'Dents and impact marks', 'Especially at the corners; dents may be a sign of a drop.'],
+      ['Eksik veya yalama vida','Alt kasadaki tüm vidalar yerinde mi, başları bozulmuş mu?', 'Missing or stripped screws', 'Are all screws on the bottom case in place, are their heads damaged?'],
+      ['Vida çevresinde açılma izi','Vida başlarında çizik veya boya kalkması, kasanın açıldığını gösterebilir.', 'Signs of opening around screws', 'Scratches or chipped paint on screw heads may show that the case has been opened.'],
+      ['Alt kasa lastik ayaklar','Eksik ya da yapıştırılmış ayak var mı; düz zeminde sallanıyor mu?', 'Rubber feet on the bottom', 'Are any feet missing or glued back on; does it wobble on a flat surface?'],
+      ['Garanti / üretici etiketleri','Alt kasadaki etiketler okunur durumda ve sağlam mı?', 'Warranty / manufacturer labels', 'Are the labels on the bottom case intact and readable?'],
+      ['Kasa birleşim yerleri','Üst ve alt kasa arasında açıklık veya kalkma var mı?', 'Case seams', 'Is there a gap or lifting between the top and bottom case?']
     ]},
-    {id:'mentese', t:'Menteşe ve kapak', items:[
-      ['Menteşe sertliği','Kapak her açıda kendi başına durmalı; aşırı gevşek veya aşırı sert olmamalı.'],
-      ['Menteşe sallanması / ses','Kapağı açıp kapatırken çıtırtı, gıcırtı veya boşluk hissi.'],
-      ['Kapak hareketinde görüntü','Kapağı yavaşça açıp kapatın: ekranda titreme, çizgi veya kararma (ekran kablosu).'],
-      ['Kapak kenarı ve çerçeve','Ekran çerçevesinde kalkma, ayrılma veya açıklık.'],
-      ['Kapak kapalıyken temas','Kapak kapandığında klavye ile ekran arasına düzgün oturuyor mu?']
+    {id:'mentese', t:'Menteşe ve kapak', te:'Hinges and lid', items:[
+      ['Menteşe sertliği','Kapak her açıda kendi başına durmalı; aşırı gevşek veya aşırı sert olmamalı.', 'Hinge stiffness', 'The lid should stay put at any angle; neither too loose nor too stiff.'],
+      ['Menteşe sallanması / ses','Kapağı açıp kapatırken çıtırtı, gıcırtı veya boşluk hissi.', 'Hinge wobble / noise', 'Crackling, creaking or play when opening and closing the lid.'],
+      ['Kapak hareketinde görüntü','Kapağı yavaşça açıp kapatın: ekranda titreme, çizgi veya kararma (ekran kablosu).', 'Display while moving the lid', 'Open and close the lid slowly: flickering, lines or blackouts on the screen (display cable).'],
+      ['Kapak kenarı ve çerçeve','Ekran çerçevesinde kalkma, ayrılma veya açıklık.', 'Lid edges and bezel', 'Lifting, separation or gaps in the screen bezel.'],
+      ['Kapak kapalıyken temas','Kapak kapandığında klavye ile ekran arasına düzgün oturuyor mu?', 'Fit when closed', 'When closed, does the lid sit evenly over the keyboard?']
     ]},
-    {id:'ekran', t:'Ekran', d:'Renk testleri için ekran testi sayfasını kullanın.', items:[
-      ['Ölü / takılı piksel','Siyah, beyaz ve renkli ekranlarda sabit nokta var mı?'],
-      ['Işık sızması','Neredeyse siyah ekranda kenarlardan ışık bulutu; ortam karanlıkken daha belirgin.'],
-      ['Leke ve sararma','Beyaz ekranda koyu veya sarı bölgeler.'],
-      ['Çizik','Ekran kapalıyken ışığa yansıtarak bakın.'],
-      ['Klavye izi','Ekran yüzeyinde tuş şeklinde izler (kapak baskısı).'],
-      ['Parlaklık ayarı','En düşük ve en yüksek parlaklıkta düzgün çalışıyor mu?'],
-      ['Dokunmatik (varsa)','Ekranın tüm alanında dokunma algılanıyor mu?']
+    {id:'ekran', t:'Ekran', te:'Display', d:'Renk testleri için ekran testi sayfasını kullanın.', de:'Use the display test page for the color tests.', items:[
+      ['Ölü / takılı piksel','Siyah, beyaz ve renkli ekranlarda sabit nokta var mı?', 'Dead / stuck pixels', 'Any fixed dots on black, white and colored screens?'],
+      ['Işık sızması','Neredeyse siyah ekranda kenarlardan ışık bulutu; ortam karanlıkken daha belirgin.', 'Backlight bleed', 'Clouds of light at the edges on a near-black screen; more visible in a dark room.'],
+      ['Leke ve sararma','Beyaz ekranda koyu veya sarı bölgeler.', 'Blotches and yellowing', 'Dark or yellowish areas on a white screen.'],
+      ['Çizik','Ekran kapalıyken ışığa yansıtarak bakın.', 'Scratches', 'With the screen off, look at it against reflected light.'],
+      ['Klavye izi','Ekran yüzeyinde tuş şeklinde izler (kapak baskısı).', 'Keyboard marks', 'Key-shaped marks on the screen surface (pressure from the lid).'],
+      ['Parlaklık ayarı','En düşük ve en yüksek parlaklıkta düzgün çalışıyor mu?', 'Brightness control', 'Does it work properly at the lowest and highest brightness?'],
+      ['Dokunmatik (varsa)','Ekranın tüm alanında dokunma algılanıyor mu?', 'Touch screen (if any)', 'Is touch detected across the whole screen?']
     ]},
-    {id:'klavye', t:'Klavye ve touchpad', d:'Tuş testi için klavye/touchpad test sayfasını kullanın.', items:[
-      ['Tüm tuşlar çalışıyor','Test sayfasında her tuş yeşile dönmeli.'],
-      ['Tuş takılması / sertlik','Tuşlar eşit basılıp geri gelmeli; yapışan veya içe kaçan tuş olmamalı.'],
-      ['Parlamış tuşlar','Yoğun kullanım göstergesi; özellikle WASD, boşluk ve ok tuşları.'],
-      ['Klavye arka ışığı (varsa)','Tüm kademelerde düzgün ve eşit yanıyor mu?'],
-      ['Touchpad tıklama','Tüm köşelerde fiziksel tık düzgün mü; boşluk veya takılma var mı?'],
-      ['Touchpad yüzeyi','Parmak her bölgede akıcı kayıyor mu; kabarma (batarya şişmesi belirtisi) var mı?']
+    {id:'klavye', t:'Klavye ve touchpad', te:'Keyboard and touchpad', d:'Tuş testi için klavye/touchpad test sayfasını kullanın.', de:'Use the keyboard/touchpad test page for the key test.', items:[
+      ['Tüm tuşlar çalışıyor','Test sayfasında her tuş yeşile dönmeli.', 'All keys work', 'Every key should turn green on the test page.'],
+      ['Tuş takılması / sertlik','Tuşlar eşit basılıp geri gelmeli; yapışan veya içe kaçan tuş olmamalı.', 'Sticking / stiff keys', 'Keys should press and spring back evenly; no sticky or sunken keys.'],
+      ['Parlamış tuşlar','Yoğun kullanım göstergesi; özellikle WASD, boşluk ve ok tuşları.', 'Shiny keys', 'A sign of heavy use; especially WASD, space and the arrow keys.'],
+      ['Klavye arka ışığı (varsa)','Tüm kademelerde düzgün ve eşit yanıyor mu?', 'Keyboard backlight (if any)', 'Does it light evenly at every level?'],
+      ['Touchpad tıklama','Tüm köşelerde fiziksel tık düzgün mü; boşluk veya takılma var mı?', 'Touchpad click', 'Is the physical click fine in every corner; any play or sticking?'],
+      ['Touchpad yüzeyi','Parmak her bölgede akıcı kayıyor mu; kabarma (batarya şişmesi belirtisi) var mı?', 'Touchpad surface', 'Does your finger glide smoothly everywhere; any bulging (a sign of a swollen battery)?']
     ]},
-    {id:'port', t:'Portlar', items:[
-      ['USB portları','Her USB portuna bellek takın; tanınıyor ve dosya açılıyor mu?'],
-      ['USB-C portları','Veri aktarımı ve varsa görüntü çıkışı çalışıyor mu?'],
-      ['USB-C ile şarj (destekliyorsa)','USB-C adaptör takılınca şarj başlıyor mu?'],
-      ['HDMI / görüntü çıkışı','Harici ekran veya TV varsa görüntü geliyor mu?'],
-      ['Kulaklık girişi','Kulaklık takınca ses kulaklığa geçiyor mu, cızırtı var mı?'],
-      ['Kart okuyucu (varsa)','Hafıza kartı tanınıyor mu?'],
-      ['Ethernet (varsa)','Kablo takılınca bağlantı ışığı ve ağ bağlantısı geliyor mu?'],
-      ['Şarj soketi','Fiş takılıyken oynatınca şarj kesilip geliyor mu; soket gevşek mi?']
+    {id:'port', t:'Portlar', te:'Ports', items:[
+      ['USB portları','Her USB portuna bellek takın; tanınıyor ve dosya açılıyor mu?', 'USB ports', 'Plug a flash drive into each USB port; is it recognized and do files open?'],
+      ['USB-C portları','Veri aktarımı ve varsa görüntü çıkışı çalışıyor mu?', 'USB-C ports', 'Do data transfer and, if available, video output work?'],
+      ['USB-C ile şarj (destekliyorsa)','USB-C adaptör takılınca şarj başlıyor mu?', 'USB-C charging (if supported)', 'Does charging start when a USB-C adapter is plugged in?'],
+      ['HDMI / görüntü çıkışı','Harici ekran veya TV varsa görüntü geliyor mu?', 'HDMI / video output', 'If an external monitor or TV is available, is there a picture?'],
+      ['Kulaklık girişi','Kulaklık takınca ses kulaklığa geçiyor mu, cızırtı var mı?', 'Headphone jack', 'Does sound switch to the headphones when plugged in; any crackling?'],
+      ['Kart okuyucu (varsa)','Hafıza kartı tanınıyor mu?', 'Card reader (if any)', 'Is a memory card recognized?'],
+      ['Ethernet (varsa)','Kablo takılınca bağlantı ışığı ve ağ bağlantısı geliyor mu?', 'Ethernet (if any)', 'With a cable plugged in, do the link light and network connection come up?'],
+      ['Şarj soketi','Fiş takılıyken oynatınca şarj kesilip geliyor mu; soket gevşek mi?', 'Charging port', 'With the plug in, does charging cut in and out when you wiggle it; is the port loose?']
     ]},
-    {id:'sarj', t:'Şarj ve adaptör', items:[
-      ['Orijinal adaptör','Adaptör üzerindeki marka/model, cihazla uyumlu mu?'],
-      ['Watt değeri','Adaptör etiketindeki güç, cihazın ihtiyacıyla uyumlu mu (alt kasadaki etiket)?'],
-      ['Kablo durumu','Kabloda ezilme, bant, açık tel veya aşırı ısınma izi.'],
-      ['Batarya ile çalışma','Fişi çekince cihaz kapanmadan çalışmaya devam ediyor mu?'],
-      ['Şarj göstergesi','Şarj ışığı yanıyor, Windows "şarj oluyor" gösteriyor mu?'],
-      ['Batarya şişmesi','Alt kasada veya touchpad çevresinde kabarma var mı?']
+    {id:'sarj', t:'Şarj ve adaptör', te:'Charging and adapter', items:[
+      ['Orijinal adaptör','Adaptör üzerindeki marka/model, cihazla uyumlu mu?', 'Original adapter', 'Does the brand/model on the adapter match the device?'],
+      ['Watt değeri','Adaptör etiketindeki güç, cihazın ihtiyacıyla uyumlu mu (alt kasadaki etiket)?', 'Wattage', 'Does the power rating on the adapter label match what the device needs (label on the bottom case)?'],
+      ['Kablo durumu','Kabloda ezilme, bant, açık tel veya aşırı ısınma izi.', 'Cable condition', 'Crushing, tape, exposed wires or signs of overheating on the cable.'],
+      ['Batarya ile çalışma','Fişi çekince cihaz kapanmadan çalışmaya devam ediyor mu?', 'Running on battery', 'Does the device keep running when you unplug it?'],
+      ['Şarj göstergesi','Şarj ışığı yanıyor, Windows "şarj oluyor" gösteriyor mu?', 'Charging indicator', 'Does the charging light come on, does Windows show "charging"?'],
+      ['Batarya şişmesi','Alt kasada veya touchpad çevresinde kabarma var mı?', 'Battery swelling', 'Any bulging on the bottom case or around the touchpad?']
     ]},
-    {id:'sivi', t:'Sıvı teması', items:[
-      ['Klavye çevresinde iz','Tuş araları ve kenarlarda kurumuş leke veya renk değişimi.'],
-      ['Yapışkanlık','Tuşlarda veya touchpad üzerinde yapışkan his.'],
-      ['Portlarda oksit','Port içlerinde yeşilimsi veya beyaz tortu (ışık tutarak bakın).'],
-      ['Vida ve havalandırma çevresi','Pas veya su lekesi izi.']
+    {id:'sivi', t:'Sıvı teması', te:'Liquid damage', items:[
+      ['Klavye çevresinde iz','Tuş araları ve kenarlarda kurumuş leke veya renk değişimi.', 'Marks around the keyboard', 'Dried stains or discoloration between the keys and along the edges.'],
+      ['Yapışkanlık','Tuşlarda veya touchpad üzerinde yapışkan his.', 'Stickiness', 'A sticky feel on the keys or the touchpad.'],
+      ['Portlarda oksit','Port içlerinde yeşilimsi veya beyaz tortu (ışık tutarak bakın).', 'Corrosion in ports', 'Greenish or white residue inside the ports (shine a light in to check).'],
+      ['Vida ve havalandırma çevresi','Pas veya su lekesi izi.', 'Around screws and vents', 'Signs of rust or water stains.']
     ]},
-    {id:'isi', t:'Isı ve fan', items:[
-      ['Açılışta fan sesi','Fan dönüyor mu; hiç ses yoksa veya çok yüksekse not alın.'],
-      ['Tıkırtı / sürtünme','Fan veya disk bölgesinden tıkırtı, sürtünme sesi.'],
-      ['Hava çıkışı','Yük altında havalandırma ızgarasından sıcak hava çıkıyor mu?'],
-      ['Kasa sıcaklığı','Boşta iken klavye üstü ve alt kasa aşırı ısınıyor mu?'],
-      ['Toz birikimi','Havalandırma ızgaralarında yoğun toz görünüyor mu?']
+    {id:'isi', t:'Isı ve fan', te:'Heat and fan', items:[
+      ['Açılışta fan sesi','Fan dönüyor mu; hiç ses yoksa veya çok yüksekse not alın.', 'Fan noise at startup', 'Does the fan spin? Note it if there is no sound at all or it is very loud.'],
+      ['Tıkırtı / sürtünme','Fan veya disk bölgesinden tıkırtı, sürtünme sesi.', 'Clicking / grinding', 'Clicking or grinding noise from the fan or drive area.'],
+      ['Hava çıkışı','Yük altında havalandırma ızgarasından sıcak hava çıkıyor mu?', 'Air outlet', 'Does warm air come out of the vent under load?'],
+      ['Kasa sıcaklığı','Boşta iken klavye üstü ve alt kasa aşırı ısınıyor mu?', 'Case temperature', 'At idle, does the area above the keyboard or the bottom case get very hot?'],
+      ['Toz birikimi','Havalandırma ızgaralarında yoğun toz görünüyor mu?', 'Dust buildup', 'Is heavy dust visible in the vents?']
     ]},
-    {id:'bios', t:'BIOS ve güvenlik', items:[
-      ['BIOS şifresi','Açılışta F2 / F1 / Del / Esc ile BIOS\'a girin; şifre sormamalı.'],
-      ['Computrace / Absolute','BIOS güvenlik menüsünde "Computrace" veya "Absolute" etkin ya da kalıcı kilitli olmamalı.'],
-      ['Kurumsal kilit','Windows kurulumunda "Bu cihaz kuruluşunuza ait" (Intune / Autopilot) ekranı çıkmamalı.'],
-      ['Windows hesabı','Cihaz satıcının hesabıyla kilitli mi; şifre bilgisi veya sıfırlanmış kurulum var mı?'],
-      ['BitLocker','Disk şifreli mi; kurtarma anahtarı gerekiyor mu?'],
-      ['Seri numarası eşleşmesi','Kasadaki etiketteki seri no ile BIOS\'taki seri no aynı mı?'],
-      ['Disk ve bellek bilgisi','BIOS veya Windows\'ta görünen işlemci, RAM ve disk ilanla aynı mı?']
+    {id:'bios', t:'BIOS ve güvenlik', te:'BIOS and security', items:[
+      ['BIOS şifresi','Açılışta F2 / F1 / Del / Esc ile BIOS\'a girin; şifre sormamalı.', 'BIOS password', 'Enter the BIOS at startup with F2 / F1 / Del / Esc; it should not ask for a password.'],
+      ['Computrace / Absolute','BIOS güvenlik menüsünde "Computrace" veya "Absolute" etkin ya da kalıcı kilitli olmamalı.', 'Computrace / Absolute', 'In the BIOS security menu, "Computrace" or "Absolute" should not be enabled or permanently locked.'],
+      ['Kurumsal kilit','Windows kurulumunda "Bu cihaz kuruluşunuza ait" (Intune / Autopilot) ekranı çıkmamalı.', 'Corporate lock', 'Windows setup should not show a "This device belongs to your organization" (Intune / Autopilot) screen.'],
+      ['Windows hesabı','Cihaz satıcının hesabıyla kilitli mi; şifre bilgisi veya sıfırlanmış kurulum var mı?', 'Windows account', 'Is the device locked to the seller\'s account; is the password provided, or has Windows been reset?'],
+      ['BitLocker','Disk şifreli mi; kurtarma anahtarı gerekiyor mu?', 'BitLocker', 'Is the drive encrypted; is a recovery key required?'],
+      ['Seri numarası eşleşmesi','Kasadaki etiketteki seri no ile BIOS\'taki seri no aynı mı?', 'Serial number match', 'Does the serial number on the case label match the one in the BIOS?'],
+      ['Disk ve bellek bilgisi','BIOS veya Windows\'ta görünen işlemci, RAM ve disk ilanla aynı mı?', 'Drive and memory info', 'Do the CPU, RAM and drive shown in the BIOS or Windows match the listing?']
     ]},
-    {id:'belge', t:'Belgeler', items:[
-      ['Fatura','Fatura mevcut mu, üzerindeki seri no cihazla aynı mı?'],
-      ['Kutu','Orijinal kutu ve kutudaki seri no etiketi.'],
-      ['Garanti durumu','Üreticinin sitesinde seri no ile garanti durumu sorgulanabilir.'],
-      ['Ek parçalar','İlanda belirtilen aksesuarlar (çanta, kalem, adaptör) teslim ediliyor mu?']
+    {id:'belge', t:'Belgeler', te:'Documents', items:[
+      ['Fatura','Fatura mevcut mu, üzerindeki seri no cihazla aynı mı?', 'Invoice', 'Is there an invoice, and does its serial number match the device?'],
+      ['Kutu','Orijinal kutu ve kutudaki seri no etiketi.', 'Box', 'Original box and the serial number label on it.'],
+      ['Garanti durumu','Üreticinin sitesinde seri no ile garanti durumu sorgulanabilir.', 'Warranty status', 'Warranty status can be checked with the serial number on the manufacturer\'s website.'],
+      ['Ek parçalar','İlanda belirtilen aksesuarlar (çanta, kalem, adaptör) teslim ediliyor mu?', 'Accessories', 'Are the accessories mentioned in the listing (bag, pen, adapter) included?']
     ]}
   ];
 
@@ -269,7 +327,7 @@
     var s = document.createElement('section'); s.id = 'sec-' + sec.id;
     if(state['_closed_' + sec.id]) s.classList.add('closed');
     var h = document.createElement('h2');
-    var ht = document.createElement('span'); ht.textContent = sec.t;
+    var ht = document.createElement('span'); bagla(ht, sec.t, sec.te);
     var hc = document.createElement('span'); hc.className = 'c';
     h.appendChild(ht); h.appendChild(hc);
     h.addEventListener('click', function(){
@@ -279,7 +337,7 @@
     });
     s.appendChild(h);
     var box = document.createElement('div'); box.className = 'items';
-    if(sec.d){ var d = document.createElement('div'); d.className = 'sdesc'; d.textContent = sec.d; box.appendChild(d); }
+    if(sec.d){ var d = document.createElement('div'); d.className = 'sdesc'; bagla(d, sec.d, sec.de); box.appendChild(d); }
     sec.items.forEach(function(it, i){
       var key = sec.id + '_' + i;
       total++;
@@ -288,8 +346,8 @@
       cb.setAttribute('data-key', key); cb.setAttribute('data-sec', sec.id);
       cb.checked = !!state[key];
       var tx = document.createElement('div');
-      var t = document.createElement('div'); t.className = 't'; t.textContent = it[0];
-      var hh = document.createElement('div'); hh.className = 'h'; hh.textContent = it[1];
+      var t = document.createElement('div'); t.className = 't'; bagla(t, it[0], it[2]);
+      var hh = document.createElement('div'); hh.className = 'h'; bagla(hh, it[1], it[3]);
       tx.appendChild(t); tx.appendChild(hh);
       lab.appendChild(cb); lab.appendChild(tx);
       cb.addEventListener('change', function(){
@@ -330,14 +388,14 @@
   }
 
   // Notlar
-  var notes = document.getElementById('notes'), savedEl = document.getElementById('saved'), nt = null;
+  var notes = document.getElementById('notes'), savedEl = document.getElementById('saved'), nt = null, savedKey = '';
   notes.value = store.get(NKEY) || '';
 
   document.getElementById('openAll').addEventListener('click', function(){ setAll(false); });
   document.getElementById('closeAll').addEventListener('click', function(){ setAll(true); });
   document.getElementById('reset').addEventListener('click', function(){
     var sure = true;
-    try{ sure = window.confirm('Tüm işaretler ve notlar silinsin mi?'); }catch(e){ sure = true; }
+    try{ sure = window.confirm(T('sor')); }catch(e){ sure = true; }
     if(!sure) return;
     state = {}; save();
     store.remove(NKEY);
@@ -345,16 +403,55 @@
     Array.prototype.forEach.call(document.querySelectorAll('input[type=checkbox]'), function(cb){ cb.checked = false; });
     setAll(false);
     refresh();
-    savedEl.textContent = '';
+    savedKey = ''; savedEl.textContent = '';
   });
 
   document.querySelector('#notesSec h2').addEventListener('click', function(){ document.getElementById('notesSec').classList.toggle('closed'); });
   notes.addEventListener('input', function(){
     clearTimeout(nt);
     nt = setTimeout(function(){
-      savedEl.textContent = store.set(NKEY, notes.value) ? 'Kaydedildi' : 'Bu tarayıcıda kalıcı kayıt yapılamıyor; not sayfa açıkken tutuluyor.';
+      savedKey = store.set(NKEY, notes.value) ? 'kaydedildi' : 'kayitYok';
+      savedEl.textContent = T(savedKey);
     }, 400);
   });
+
+  // ---- Dil düğmesi (TR | EN) ----
+  // Sabit metinler: Türkçesi sayfadan okunur, İngilizcesi M.en'den yazılır
+  var sabit = [], NIT = [['data-i18n', null], ['data-i18n-placeholder', 'placeholder'], ['data-i18n-title', 'title'], ['data-i18n-aria', 'aria-label']];
+  NIT.forEach(function(n){
+    Array.prototype.forEach.call(document.querySelectorAll('[' + n[0] + ']'), function(el){
+      sabit.push({el: el, ad: n[1], k: el.getAttribute(n[0]),
+        tr: n[1] ? el.getAttribute(n[1]) : (el.tagName === 'TITLE' ? el.text : el.innerHTML)});
+    });
+  });
+  var dilBtn = document.querySelectorAll('#ttdil button');
+  function dilUygula(){
+    sabit.forEach(function(x){
+      var v = D.dil === 'en' ? M.en[x.k] : x.tr;
+      if(v === undefined || v === null) return;
+      if(x.ad){ if(x.el.getAttribute(x.ad) !== v) x.el.setAttribute(x.ad, v); }
+      else if(x.el.tagName === 'TITLE'){ if(document.title !== v) document.title = v; }
+      else if(x.el.innerHTML !== v){ x.el.innerHTML = v; }
+    });
+    document.documentElement.lang = D.dil;
+    Array.prototype.forEach.call(dilBtn, function(b){
+      var on = b.getAttribute('data-dil') === D.dil;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  Array.prototype.forEach.call(dilBtn, function(b){
+    b.addEventListener('click', function(){
+      var d = b.getAttribute('data-dil');
+      try{ if(window.localStorage) window.localStorage.setItem('tt_dil', d); }catch(e){}
+      if(d === D.dil) return;
+      D.dil = d;
+      dilUygula();
+      yenile.forEach(function(f){ f(); });
+      if(savedKey) savedEl.textContent = T(savedKey);
+    });
+  });
+  dilUygula();
   }
 
   try{ init(); }catch(e){ window.sayfaHatasi(e); }

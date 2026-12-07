@@ -1,6 +1,7 @@
 ﻿# =====================================================================
 #  batarya.ps1  -  Batarya sagligi (powercfg XML raporu + WMI yedegi)
 #  Dilden bagimsiz: powercfg /batteryreport /xml ve root\wmi sayisal alanlari.
+#  Metinler: _sistem\dil\batarya.<dil>.psd1  (T 'batarya.*')
 # =====================================================================
 
 function Get-AdaptorDurumu {
@@ -80,52 +81,64 @@ function Format-Watt {
     return ((Format-Sayi $W 1) + ' W')
 }
 
+function Format-BatYuzde {
+    # Yuzde gosterimi dile gore: TR "%57", EN "57%"
+    param($Deger)
+    return (T 'batarya.yuzde' ([string]$Deger))
+}
+
 function Get-SarjDurumMetni {
     param($S)
     if ($S.Sarj) {
-        if ($null -ne $S.SarjW) { return ('Şarj oluyor: ' + (Format-Watt $S.SarjW)) }
-        return 'Şarj oluyor (şarj gücü bildirilmiyor)'
+        if ($null -ne $S.SarjW) { return (T 'batarya.sarj_oluyor' (Format-Watt $S.SarjW)) }
+        return (T 'batarya.sarj_oluyor_guc_yok')
     }
-    if ($S.AC -eq $true) { return 'Adaptör takılı, şarj olmuyor (pil dolu veya şarj sınırı/koruma modu açık)' }
+    if ($S.AC -eq $true) { return (T 'batarya.adaptor_sarj_yok') }
     if ($S.Desarj -or $S.AC -eq $false) {
-        if ($null -ne $S.DesarjW) { return ('Pilden çalışıyor: ' + (Format-Watt $S.DesarjW) + ' tüketim') }
-        return 'Pilden çalışıyor'
+        if ($null -ne $S.DesarjW) { return ((T 'batarya.pilden') + ': ' + (T 'batarya.tuketim' (Format-Watt $S.DesarjW))) }
+        return (T 'batarya.pilden')
     }
     return ''
 }
 
+function Write-BeklemeSatiri {
+    # "Bekleniyor ...." satirini baslatir (noktalar olcum dongusunde eklenir).
+    param([string]$Anahtar)
+    Write-Renkli ('    ' + (T $Anahtar) + ' ') 'DarkGray' -AyniSatir
+}
+
 function Invoke-SarjTesti {
-    # Etkilesimli adaptor / sarj testi (Adim: 'Şarj testi'). Otomatik modda calismaz.
-    $adim = 'Şarj testi'
+    # Etkilesimli adaptor / sarj testi (Adim: T 'batarya.adim_sarj_testi'). Otomatik modda calismaz.
+    $adim = T 'batarya.adim_sarj_testi'
     if ($global:TT.Otomatik) {
-        Add-Sonuc -Adim $adim -Durum 'ATLANDI' -Deger 'Şarj testi – otomatik modda yapılmaz (adaptörü takıp çıkarmak gerekir)'
+        Add-Sonuc -Adim $adim -Durum 'ATLANDI' -Deger (T 'batarya.sarj_testi_oto')
         return
     }
     $s0 = Get-SarjDurumu
     if (-not $s0.Var) {
-        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger 'Batarya algılanmadı; şarj testi yapılmadı'
+        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger (T 'batarya.sarj_testi_batarya_yok')
         return
     }
     $durumTxt = Get-SarjDurumMetni $s0
-    if ($durumTxt) { Write-Satir 'Şu anki durum' $durumTxt }
-    if ($null -ne $s0.Yuzde) { Write-Satir 'Şarj seviyesi' ("%" + $s0.Yuzde) }
+    if ($durumTxt) { Write-Satir (T 'batarya.su_anki_durum') $durumTxt }
+    if ($null -ne $s0.Yuzde) { Write-Satir (T 'batarya.sarj_seviyesi') (Format-BatYuzde $s0.Yuzde) }
     Write-Host ''
 
     $parcalar = @()    # @{ D = durum; T = metin; N = not }
 
     # --- 1) Adaptor takili: sarj algilaniyor mu? ---
     if ($s0.AC -ne $true) {
-        Write-Talimat @('Şarj adaptörünü prize ve laptopa tak.', 'Takınca aşağıdaki soruya "E" ile cevap ver; şarjın başlaması birkaç saniye sürebilir.')
-        $c = Read-EH 'Adaptörü taktın mı?'
+        Write-Talimat @((T 'batarya.talimat_tak1'), (T 'batarya.talimat_tak2'))
+        $c = Read-EH (T 'batarya.soru_taktin')
         if ($c -ne 'E') {
-            Add-Sonuc -Adim $adim -Durum 'ATLANDI' -Deger 'Şarj testi – adaptör takılmadı / kullanıcı tarafından atlandı'
+            Add-Sonuc -Adim $adim -Durum 'ATLANDI' -Deger (T 'batarya.sarj_testi_atlandi')
             return
         }
     } else {
-        Write-Not 'Adaptör takılı görünüyor; şarj ölçülüyor...'
+        Write-Not (T 'batarya.adaptor_takili_olculuyor')
     }
 
-    Write-Renkli '    Şarj algılanması bekleniyor (en fazla 20 sn) ' 'DarkGray' -AyniSatir
+    Write-BeklemeSatiri 'batarya.sarj_bekleniyor'
     $acGoruldu = $false; $sarjGoruldu = $false; $enYuksekW = $null; $sonYuzde = $s0.Yuzde
     $sarjSayac = 0
     $sw = [Diagnostics.Stopwatch]::StartNew()
@@ -150,35 +163,35 @@ function Invoke-SarjTesti {
     Write-Renkli ''
 
     if (-not $acGoruldu) {
-        $parcalar += @{ D = 'UYARI'; T = 'Adaptör takılıyken şarj algılanmadı'; N = 'Adaptör, kablo, priz veya şarj girişi kontrol edilmeli; başka bir prizle tekrar denenebilir.' }
+        $parcalar += @{ D = 'UYARI'; T = (T 'batarya.sarj_algilanmadi'); N = (T 'batarya.sarj_algilanmadi_not') }
     } elseif ($sarjGoruldu -and $null -ne $enYuksekW) {
         if ($enYuksekW -lt 10 -and $null -ne $sonYuzde -and $sonYuzde -lt 80) {
-            $parcalar += @{ D = 'DIKKAT'; T = ('Şarj gücü düşük: ' + (Format-Watt $enYuksekW)); N = "Şarj seviyesi %$sonYuzde iken 10 W altı şarj; düşük güçlü / uyumsuz adaptör, yıpranmış kablo veya şarj girişi olabilir." }
+            $parcalar += @{ D = 'DIKKAT'; T = (T 'batarya.sarj_gucu_dusuk' (Format-Watt $enYuksekW)); N = (T 'batarya.sarj_gucu_dusuk_not' ([string]$sonYuzde)) }
         } else {
             $n = ''
-            if ($enYuksekW -lt 10 -and $null -ne $sonYuzde) { $n = "Pil %$sonYuzde dolu; dolmaya yakın pillerde şarj gücü doğal olarak azalır." }
-            $parcalar += @{ D = 'IYI'; T = ('Adaptör algılandı, şarj oluyor: ' + (Format-Watt $enYuksekW)); N = $n }
+            if ($enYuksekW -lt 10 -and $null -ne $sonYuzde) { $n = T 'batarya.dolmaya_yakin_yuzde' ([string]$sonYuzde) }
+            $parcalar += @{ D = 'IYI'; T = (T 'batarya.adaptor_sarj_oluyor' (Format-Watt $enYuksekW)); N = $n }
         }
     } elseif ($sarjGoruldu) {
-        $parcalar += @{ D = 'IYI'; T = 'Adaptör algılandı, şarj oluyor (şarj gücü bildirilmiyor)'; N = '' }
+        $parcalar += @{ D = 'IYI'; T = (T 'batarya.adaptor_sarj_oluyor_guc_yok'); N = '' }
     } else {
         if ($null -ne $sonYuzde -and $sonYuzde -ge 95) {
-            $parcalar += @{ D = 'BILGI'; T = 'Adaptör algılandı; pil dolu olduğu için şarj hızı ölçülemedi'; N = '' }
+            $parcalar += @{ D = 'BILGI'; T = (T 'batarya.pil_dolu_olculemedi'); N = '' }
         } elseif ($null -ne $sonYuzde -and $sonYuzde -lt 40) {
-            $parcalar += @{ D = 'DIKKAT'; T = "Adaptör algılandı ama pil %$sonYuzde iken şarj başlamadı"; N = 'Pil koruma / şarj sınırı ayarı açık olabilir; ayar kapalıyken de şarj olmuyorsa batarya veya şarj devresi kontrol edilmeli.' }
+            $parcalar += @{ D = 'DIKKAT'; T = (T 'batarya.sarj_baslamadi' ([string]$sonYuzde)); N = (T 'batarya.sarj_baslamadi_not') }
         } else {
-            $yz = $(if ($null -ne $sonYuzde) { " (pil %$sonYuzde)" } else { '' })
-            $parcalar += @{ D = 'BILGI'; T = "Adaptör algılandı, şarj olmuyor$yz"; N = 'Pil koruma / şarj sınırı ayarı açık olabilir (bazı üreticilerde %60–80''de durur); bu durumda normaldir.' }
+            $yz = $(if ($null -ne $sonYuzde) { ' (' + (T 'batarya.pil_yuzde' ([string]$sonYuzde)) + ')' } else { '' })
+            $parcalar += @{ D = 'BILGI'; T = ((T 'batarya.adaptor_sarj_olmuyor') + $yz); N = (T 'batarya.sarj_siniri_not') }
         }
     }
 
     # --- 2) Adaptor cikarilinca pile geciyor mu? ---
     if ($acGoruldu) {
         Write-Host ''
-        Write-Talimat @('Şimdi şarj adaptörünü laptoptan çıkar.', 'Çıkarınca aşağıdaki soruya "E" ile cevap ver.')
-        $c = Read-EH 'Adaptörü çıkardın mı?'
+        Write-Talimat @((T 'batarya.talimat_cikar1'), (T 'batarya.talimat_cikar2'))
+        $c = Read-EH (T 'batarya.soru_cikardin')
         if ($c -eq 'E') {
-            Write-Renkli '    Pile geçiş bekleniyor (en fazla 15 sn) ' 'DarkGray' -AyniSatir
+            Write-BeklemeSatiri 'batarya.pile_gecis_bekleniyor'
             $pileGecti = $false; $desW = $null
             $sw = [Diagnostics.Stopwatch]::StartNew()
             while ($sw.Elapsed.TotalSeconds -lt 15) {
@@ -194,18 +207,18 @@ function Invoke-SarjTesti {
             }
             Write-Renkli ''
             if ($pileGecti) {
-                $t = 'adaptör çıkarılınca pile geçti, cihaz çalışmaya devam etti'
-                if ($null -ne $desW) { $t += ' (' + (Format-Watt $desW) + ' tüketim)' }
+                $t = T 'batarya.pile_gecti'
+                if ($null -ne $desW) { $t += ' (' + (T 'batarya.tuketim' (Format-Watt $desW)) + ')' }
                 $parcalar += @{ D = 'IYI'; T = $t; N = '' }
             } else {
-                $parcalar += @{ D = 'UYARI'; T = 'Adaptör çıkarılınca pile geçiş algılanmadı'; N = 'Adaptörün gerçekten çıkarıldığından emin ol; pil bağlantısı veya algılama sorunu olabilir.' }
+                $parcalar += @{ D = 'UYARI'; T = (T 'batarya.pile_gecmedi'); N = (T 'batarya.pile_gecmedi_not') }
             }
             if ($pileGecti) {
                 Write-Host ''
-                Wait-Enter 'Adaptörü tekrar tak ve Enter''a bas...'
+                Wait-Enter (T 'batarya.tekrar_tak')
             }
         } else {
-            Write-Not 'Adaptörü çıkarma adımı atlandı.'
+            Write-Not (T 'batarya.cikarma_atlandi')
         }
     }
 
@@ -216,7 +229,11 @@ function Invoke-SarjTesti {
         if ($sira -lt $enSira) { $enSira = $sira; $durum = $p.D }
     }
     $deger = (@($parcalar | ForEach-Object { $_.T }) -join ' · ')
-    if ($deger) { try { $deger = $deger.Substring(0, 1).ToUpper([Globalization.CultureInfo]::GetCultureInfo('tr-TR')) + $deger.Substring(1) } catch { } }
+    if ($deger) {
+        $kultur = $global:TT_Kultur
+        if (-not $kultur) { $kultur = [Globalization.CultureInfo]::GetCultureInfo('tr-TR') }
+        try { $deger = $deger.Substring(0, 1).ToUpper($kultur) + $deger.Substring(1) } catch { }
+    }
     $not = (@($parcalar | Where-Object { $_.N } | ForEach-Object { $_.N }) -join ' · ')
     Add-Sonuc -Adim $adim -Durum $durum -Deger $deger -Not $not
 }
@@ -231,8 +248,9 @@ function Get-XmlMetin {
 }
 
 function Invoke-Batarya {
-    $adim = 'Batarya'
+    $adim = T 'batarya.adim'
     $rd = $global:TT.RaporDizini
+    $bildirilmiyor = T 'batarya.bildirilmiyor'
 
     $wmiBat = @(Get-CimGuvenli 'Win32_Battery')
 
@@ -249,10 +267,10 @@ function Invoke-Batarya {
         $xmlYol = Join-Path $geciciDizin ('tt_battery_' + $PID + '.xml')
     }
     if ($xmlYol) {
-        Write-Renkli '    powercfg ile batarya raporu oluşturuluyor...' 'DarkGray'
+        Write-Renkli ('    ' + (T 'batarya.rapor_olusturuluyor')) 'DarkGray'
         if ($htmlYol) {
             $null = Invoke-Yerel -Komut 'powercfg.exe' -Argumanlar @('/batteryreport', '/output', $htmlYol) -ZamanAsimiSn 60
-            if (Test-Path -LiteralPath $htmlYol) { Add-Ek 'Batarya raporu (powercfg)' 'battery-report.html' }
+            if (Test-Path -LiteralPath $htmlYol) { Add-Ek (T 'batarya.ek_rapor') 'battery-report.html' }
         }
         $null = Invoke-Yerel -Komut 'powercfg.exe' -Argumanlar @('/batteryreport', '/xml', '/output', $xmlYol) -ZamanAsimiSn 60
         if (Test-Path -LiteralPath $xmlYol) {
@@ -308,13 +326,12 @@ function Invoke-Batarya {
 
     if ($bataryalar.Count -eq 0 -and $wmiBat.Count -eq 0) {
         $tas = Get-Tasinabilir
-        $m = 'Batarya algılanmadı (masaüstü sistem veya batarya takılı değil)'
         if ($tas -eq $true) {
-            Add-Sonuc -Adim $adim -Durum 'DIKKAT' -Deger 'Batarya algılanmadı' -Not 'Taşınabilir bir cihaz için beklenmez; batarya çıkarılmış veya bağlantısı kopuk olabilir.'
+            Add-Sonuc -Adim $adim -Durum 'DIKKAT' -Deger (T 'batarya.algilanmadi') -Not (T 'batarya.algilanmadi_tasinabilir_not')
         } else {
-            Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger $m
+            Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger (T 'batarya.algilanmadi_masaustu')
         }
-        Set-Cihaz 'Batarya' 'algılanmadı'
+        Set-Cihaz $adim (T 'batarya.cihaz_algilanmadi')
         return
     }
 
@@ -323,11 +340,11 @@ function Invoke-Batarya {
         $sarj = $null
         foreach ($b in $wmiBat) { if ($null -ne $b.EstimatedChargeRemaining) { $sarj = [int]$b.EstimatedChargeRemaining; break } }
         $ac = Get-AdaptorDurumu
-        $acTxt = 'bilinmiyor'
-        if ($ac -eq $true) { $acTxt = 'adaptör takılı' } elseif ($ac -eq $false) { $acTxt = 'pilden çalışıyor' }
-        $sTxt = 'Şarj: ' + $(if ($null -ne $sarj) { "%$sarj" } else { '?' }) + " · $acTxt"
-        Write-Satir 'Anlık durum' $sTxt
-        Set-Cihaz 'Batarya anlık' $sTxt
+        $acTxt = T 'batarya.bilinmiyor'
+        if ($ac -eq $true) { $acTxt = T 'batarya.adaptor_takili' } elseif ($ac -eq $false) { $acTxt = T 'batarya.pilden_kucuk' }
+        $sTxt = T 'batarya.anlik_sarj' $(if ($null -ne $sarj) { Format-BatYuzde $sarj } else { '?' }) $acTxt
+        Write-Satir (T 'batarya.anlik_durum') $sTxt
+        Set-Cihaz (T 'batarya.cihaz_anlik') $sTxt
     } catch { }
 
     # --- Anlik sarj / tuketim gucu (root\wmi BatteryStatus) ---
@@ -336,15 +353,16 @@ function Invoke-Batarya {
         $sdTxt = Get-SarjDurumMetni $sd
         if ($sdTxt) {
             $sdNot = ''
-            if ($sd.Sarj -and $null -ne $sd.SarjW -and $null -ne $sd.Yuzde -and $sd.Yuzde -ge 80) { $sdNot = 'Dolmaya yakın pillerde şarj gücü doğal olarak azalır.' }
-            Add-Sonuc -Adim 'Şarj durumu' -Durum 'BILGI' -Deger $sdTxt -Not $sdNot
-            Set-Cihaz 'Şarj durumu' $sdTxt
+            if ($sd.Sarj -and $null -ne $sd.SarjW -and $null -ne $sd.Yuzde -and $sd.Yuzde -ge 80) { $sdNot = T 'batarya.dolmaya_yakin' }
+            $adimSarj = T 'batarya.adim_sarj_durumu'
+            Add-Sonuc -Adim $adimSarj -Durum 'BILGI' -Deger $sdTxt -Not $sdNot
+            Set-Cihaz $adimSarj $sdTxt
         }
     } catch { }
 
     if ($bataryalar.Count -eq 0) {
-        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger 'Batarya var, ancak kapasite bilgisi okunamadı' -Not 'Yönetici yetkisiyle tekrar denenebilir; ayrıntı için BatteryInfoView aracı kullanılabilir.'
-        Set-Cihaz 'Batarya' 'kapasite okunamadı'
+        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger (T 'batarya.kapasite_yok') -Not (T 'batarya.kapasite_yok_not')
+        Set-Cihaz $adim (T 'batarya.kapasite_okunamadi')
         return
     }
 
@@ -354,19 +372,19 @@ function Invoke-Batarya {
     $no = 0
     foreach ($b in $bataryalar) {
         $no++
-        $etiket = $(if ($bataryalar.Count -gt 1) { "Batarya $no" } else { 'Batarya' })
-        $dTxt = 'bildirilmiyor'
+        $etiket = $(if ($bataryalar.Count -gt 1) { T 'batarya.batarya_no' $no } else { $adim })
+        $dTxt = $bildirilmiyor
         if ($b.Dongu -and $b.Dongu -ne '0') { $dTxt = $b.Dongu }
         $birim = $(if ($b.Birim) { ' ' + $b.Birim } else { '' })
         $sorun = ''
-        if ($b.Tasarim -le 0 -or $b.Tam -le 0) { $sorun = 'kapasite okunamadı' }
-        elseif ($b.Tam -gt ($b.Tasarim * 1.5)) { $sorun = 'bildirilen değerler tutarsız (tam şarj, tasarım kapasitesinin çok üzerinde)' }
-        elseif ($b.Birim -eq 'mWh' -and ($b.Tasarim -lt 2000 -or $b.Tasarim -gt 250000)) { $sorun = 'bildirilen tasarım kapasitesi olağan dışı' }
+        if ($b.Tasarim -le 0 -or $b.Tam -le 0) { $sorun = T 'batarya.kapasite_okunamadi' }
+        elseif ($b.Tam -gt ($b.Tasarim * 1.5)) { $sorun = T 'batarya.sorun_tutarsiz' }
+        elseif ($b.Birim -eq 'mWh' -and ($b.Tasarim -lt 2000 -or $b.Tasarim -gt 250000)) { $sorun = T 'batarya.sorun_olagandisi' }
 
         if ($bataryalar.Count -gt 1) { Write-Renkli ("    $etiket" + $(if ($b.Ad) { " ($($b.Ad))" } else { '' })) 'Gray' }
-        if ($b.Tasarim -gt 0) { Write-Satir 'Tasarım kapasitesi' ((Format-Sayi $b.Tasarim) + $birim) }
-        if ($b.Tam -gt 0) { Write-Satir 'Tam şarj kapasitesi' ((Format-Sayi $b.Tam) + $birim) }
-        Write-Satir 'Döngü sayısı' $dTxt
+        if ($b.Tasarim -gt 0) { Write-Satir (T 'batarya.tasarim_kapasitesi') ((Format-Sayi $b.Tasarim) + $birim) }
+        if ($b.Tam -gt 0) { Write-Satir (T 'batarya.tam_sarj_kapasitesi') ((Format-Sayi $b.Tam) + $birim) }
+        Write-Satir (T 'batarya.dongu_sayisi') $dTxt
 
         if ($sorun) {
             $notlar += "${etiket}: $sorun"
@@ -374,14 +392,14 @@ function Invoke-Batarya {
             $gecerli += $b
             if ($bataryalar.Count -gt 1) {
                 $y = [Math]::Max(0, [Math]::Round((1.0 - ($b.Tam / $b.Tasarim)) * 100.0, 0))
-                $notlar += "${etiket}: yıpranma %$y, döngü $dTxt"
+                $notlar += "${etiket}: " + (T 'batarya.tekil_yipranma' ([string]$y) $dTxt)
             }
         }
     }
 
     if ($gecerli.Count -eq 0) {
-        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger 'Batarya kapasitesi güvenilir şekilde okunamadı; yıpranma hesaplanmadı' -Not (($notlar -join ' · ') + ' · Kontrol için BatteryInfoView veya üreticinin batarya aracı kullanılabilir.')
-        Set-Cihaz 'Batarya' 'kapasite güvenilir okunamadı'
+        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger (T 'batarya.guvenilmez') -Not (($notlar -join ' · ') + ' · ' + (T 'batarya.guvenilmez_not'))
+        Set-Cihaz $adim (T 'batarya.cihaz_guvenilmez')
         return
     }
 
@@ -390,22 +408,22 @@ function Invoke-Batarya {
     foreach ($b in $gecerli) { $topTas += $b.Tasarim; $topTam += $b.Tam }
     $yip = (1.0 - ($topTam / $topTas)) * 100.0
     $ekNot = ''
-    if ($yip -lt 0) { $ekNot = ' (tam şarj kapasitesi tasarım değerinin üzerinde)'; $yip = 0 }
-    $yipR = [Math]::Round($yip, 0)
-    $saglik = [Math]::Round(100 - $yip, 0)
+    if ($yip -lt 0) { $ekNot = ' (' + (T 'batarya.tasarim_ustu') + ')'; $yip = 0 }
+    $yipR = [string][Math]::Round($yip, 0)
+    $saglik = [string][Math]::Round(100 - $yip, 0)
     $birim = $(if ($gecerli[0].Birim) { ' ' + $gecerli[0].Birim } else { '' })
-    $dongu = @($gecerli | ForEach-Object { if ($_.Dongu -and $_.Dongu -ne '0') { $_.Dongu } else { 'bildirilmiyor' } }) -join ' / '
+    $dongu = @($gecerli | ForEach-Object { if ($_.Dongu -and $_.Dongu -ne '0') { $_.Dongu } else { $bildirilmiyor } }) -join ' / '
 
-    $durum = 'IYI'; $esik = '%20'
-    if ($yip -gt 40) { $durum = 'UYARI'; $esik = '%40' }
-    elseif ($yip -gt 20) { $durum = 'DIKKAT'; $esik = '%20' }
-    $not = "Tasarım $(Format-Sayi $topTas)$birim · tam şarj $(Format-Sayi $topTam)$birim · döngü $dongu · kalan sağlık %$saglik"
-    if ($gecerli.Count -gt 1) { $not = "$($gecerli.Count) batarya toplamı: " + $not }
+    $durum = 'IYI'; $esik = 20
+    if ($yip -gt 40) { $durum = 'UYARI'; $esik = 40 }
+    elseif ($yip -gt 20) { $durum = 'DIKKAT'; $esik = 20 }
+    $not = T 'batarya.yipranma_not' (Format-Sayi $topTas) $birim (Format-Sayi $topTam) $dongu $saglik
+    if ($gecerli.Count -gt 1) { $not = (T 'batarya.toplam' $gecerli.Count) + ': ' + $not }
     if ($notlar.Count -gt 0) { $not += ' · ' + ($notlar -join ' · ') }
-    Add-Sonuc -Adim $adim -Durum $durum -Deger ("Batarya yıpranması %$yipR (eşik: $esik)$ekNot") -Not $not
-    Set-Cihaz 'Batarya' ("yıpranma %$yipR · döngü $dongu")
+    Add-Sonuc -Adim $adim -Durum $durum -Deger (T 'batarya.yipranma_deger' $yipR $esik $ekNot) -Not $not
+    Set-Cihaz $adim (T 'batarya.cihaz_yipranma' $yipR $dongu)
 
     if ($htmlYol -and (Test-Path -LiteralPath $htmlYol)) {
-        Write-Not 'Ayrıntılı rapor: battery-report.html (rapor klasöründe)'
+        Write-Not (T 'batarya.ayrintili_rapor')
     }
 }

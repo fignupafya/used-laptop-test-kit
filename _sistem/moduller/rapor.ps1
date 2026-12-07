@@ -1,6 +1,14 @@
 ﻿# =====================================================================
-#  rapor.ps1  -  Rapor klasoru, RAPOR.html ve RAPOR.txt
+#  rapor.ps1  -  Rapor klasoru, RAPOR.html / RAPOR.txt (en: REPORT.html / REPORT.txt)
+#  Metinler: _sistem\dil\rapor.<dil>.psd1
 # =====================================================================
+
+# Dile gore rapor dosya adlari. "Raporu Goster" her iki adi da arar.
+$script:TT_RaporAdlari = @('RAPOR', 'REPORT')
+function Get-RaporDosyaAdi {
+    param([string]$Uzanti)
+    return ((T 'rapor.dosya_adi') + '.' + $Uzanti)
+}
 
 function ConvertTo-DosyaAdi {
     param([string]$Metin)
@@ -43,14 +51,14 @@ function Initialize-RaporDizini {
             [IO.File]::WriteAllText($dene, 'x')
             [IO.File]::Delete($dene)
             if ($gecici -contains $aday) {
-                Write-Rozet 'DIKKAT' 'USB belleğe yazılamadı (salt okunur olabilir); rapor bu bilgisayarın geçici klasörüne kaydedilecek:'
+                Write-Rozet 'DIKKAT' (T 'rapor.usb_salt_okunur')
                 Write-Not $hedef
             }
             $global:TT.RaporDizini = $hedef
             return $hedef
         } catch { }
     }
-    throw 'rapor klasörü oluşturulamadı (USB bellek ve geçici klasör yazılamıyor)'
+    throw (T 'rapor.dizin_olusturulamadi')
 }
 
 function Get-HtmlKod {
@@ -66,31 +74,31 @@ function Get-DurumSayilari {
     return $s
 }
 
-# Rapordaki bolum (grup) sirasi
-$script:TT_GrupSirasi = @('Cihaz bilgisi', 'Güvenlik', 'Donanım sağlığı', 'Etkileşimli testler', 'Yük testleri', 'Marka testi')
+# Rapordaki bolumler: dilden bagimsiz anahtarlar (Add-Sonuc kaydindaki Grup; ana menude
+# Invoke-Adimlar atar). Gosterilen ad: T 'rapor.grup.<anahtar>'. Sira bu listeye gore.
+$script:TT_GrupSirasi = @('cihaz', 'guvenlik', 'saglik', 'etkilesim', 'yuk', 'marka')
 
 function Get-RaporGrubu {
-    # Sonuc satirinin rapordaki bolumu. Adimda atanmis grup yoksa adim adina gore tahmin edilir.
+    # Sonuc satirinin bolum anahtari; grup atanmamissa 'diger'.
     param($Kayit)
-    try {
-        $g = [string]$Kayit.Grup
-        if ($g) { return $g }
-        $tur = [string]$Kayit.Tur
-        if ($tur -eq 'Stres Turu') { return 'Yük testleri' }
-        if ($tur -eq 'Marka Donanım Testi') { return 'Marka testi' }
-        $a = [string]$Kayit.Adim
-        if (@('Sistem Bilgisi', 'RAM', 'Windows etkinleştirme', 'Garanti sorgusu') -contains $a) { return 'Cihaz bilgisi' }
-        if (@('BIOS şifresi', 'Absolute/Computrace', 'Kurumsal kayıt', 'BitLocker', 'TPM', 'Secure Boot', 'Güvenlik') -contains $a) { return 'Güvenlik' }
-        if (@('Batarya', 'Şarj durumu', 'Disk Sağlığı', 'SSD ömrü', 'Donanım hata geçmişi', 'Aygıt Yöneticisi', 'Wi-Fi', 'Bluetooth', 'Wi-Fi ve Bluetooth') -contains $a) { return 'Donanım sağlığı' }
-        if (@('Ekran', 'Ekran parlaklığı', 'Klavye ve Touchpad', 'Ses', 'Kamera ve Mikrofon', 'Şarj testi', 'Fiziksel Kontrol') -contains $a) { return 'Etkileşimli testler' }
-        if ($a -eq 'Marka donanım testi') { return 'Marka testi' }
-    } catch { }
-    return 'Diğer'
+    $g = ''
+    try { $g = [string]$Kayit.Grup } catch { }
+    if ($g) { return $g }
+    return 'diger'
+}
+
+function Get-GrupAdi {
+    # Bolum anahtari -> secili dildeki ad. Bilinmeyen deger (eski tarz ad) oldugu gibi gosterilir.
+    param([string]$Grup)
+    $a = 'rapor.grup.' + $Grup
+    $ad = T $a
+    if ($ad -eq $a) { return $Grup }
+    return $ad
 }
 
 function Get-GrupluSonuclar {
     # Bir turun sonuclarini bolum sirasina gore gruplar (bolum icinde tur sirasi korunur).
-    # Doner: @( @{ Grup = '...'; Satirlar = @(...) }, ... )
+    # Doner: @( @{ Grup = '<gosterilen ad>'; Anahtar = '<bolum anahtari>'; Satirlar = @(...) }, ... )
     param($Liste)
     $gruplar = [ordered]@{}
     foreach ($r in @($Liste)) {
@@ -101,7 +109,7 @@ function Get-GrupluSonuclar {
     $sira = @($script:TT_GrupSirasi | Where-Object { $gruplar.Contains($_) })
     foreach ($g in $gruplar.Keys) { if ($sira -notcontains $g) { $sira += $g } }
     $sonuc = @()
-    foreach ($g in $sira) { $sonuc += ,@{ Grup = $g; Satirlar = @($gruplar[$g]) } }
+    foreach ($g in $sira) { $sonuc += ,@{ Grup = (Get-GrupAdi $g); Anahtar = $g; Satirlar = @($gruplar[$g]) } }
     return ,$sonuc
 }
 
@@ -112,8 +120,6 @@ function Get-OneCikanlar {
     return ,@(@($l | Where-Object { $_.Durum -eq 'UYARI' }) + @($l | Where-Object { $_.Durum -eq 'DIKKAT' }))
 }
 
-$script:TT_OneCikanYok = 'Uyarı veya dikkat gerektiren bulgu yok'
-
 function Save-Rapor {
     $rd = $global:TT.RaporDizini
     if (-not $rd) { $rd = Initialize-RaporDizini }
@@ -121,7 +127,12 @@ function Save-Rapor {
     $sonuclar = @($global:TT.Sonuclar)
     $sayilar = Get-DurumSayilari $sonuclar
     $cihazAd = $global:TT.UreticiModel
-    if (-not $cihazAd) { $cihazAd = 'Cihaz' }
+    if (-not $cihazAd) { $cihazAd = T 'rapor.cihaz_varsayilan' }
+    $tarihBicimi = T 'rapor.tarih_bicimi'
+    $inv = [Globalization.CultureInfo]::InvariantCulture
+    $kultur = $global:TT_Kultur
+    if (-not $kultur) { $kultur = $inv }
+    $oneCikanYok = T 'rapor.one_cikan_yok'
 
     $renk = @{
         IYI     = @{ Arka = '#e6f6ec'; Yazi = '#137a3a'; Kenar = '#2fb463' }
@@ -133,9 +144,9 @@ function Save-Rapor {
 
     $sb = New-Object System.Text.StringBuilder
     [void]$sb.AppendLine('<!DOCTYPE html>')
-    [void]$sb.AppendLine('<html lang="tr"><head><meta charset="utf-8">')
+    [void]$sb.AppendLine('<html lang="' + (T 'rapor.html_lang') + '"><head><meta charset="utf-8">')
     [void]$sb.AppendLine('<meta name="viewport" content="width=device-width, initial-scale=1">')
-    [void]$sb.AppendLine('<title>Test Raporu - ' + (Get-HtmlKod $cihazAd) + '</title>')
+    [void]$sb.AppendLine('<title>' + (T 'rapor.html_title' (Get-HtmlKod $cihazAd)) + '</title>')
     [void]$sb.AppendLine(@'
 <style>
 *{box-sizing:border-box}
@@ -168,17 +179,17 @@ a{color:#2a5298}
 .one .bos{color:#137a3a;font-weight:600}
 </style></head><body>
 '@)
-    [void]$sb.AppendLine('<div class="ust"><h1>İkinci El Laptop Test Raporu</h1>')
-    [void]$sb.AppendLine('<div class="alt">' + (Get-HtmlKod $cihazAd) + ' &nbsp;·&nbsp; Oluşturulma: ' + $simdi.ToString('dd.MM.yyyy HH:mm') + '</div></div>')
+    [void]$sb.AppendLine('<div class="ust"><h1>' + (Get-HtmlKod (T 'rapor.html_baslik')) + '</h1>')
+    [void]$sb.AppendLine('<div class="alt">' + (Get-HtmlKod $cihazAd) + ' &nbsp;·&nbsp; ' + (Get-HtmlKod (T 'rapor.html_olusturma')) + $simdi.ToString($tarihBicimi, $inv) + '</div></div>')
     [void]$sb.AppendLine('<div class="kap">')
 
     # One cikanlar: tum UYARI ve DIKKAT satirlari
     $one = Get-OneCikanlar $sonuclar
     $turSayisi = @($sonuclar | ForEach-Object { $_.Tur } | Select-Object -Unique).Count
     if ($one.Count -eq 0) {
-        [void]$sb.AppendLine('<div class="kart one temiz"><h2>Öne çıkanlar</h2><div class="bos">' + (Get-HtmlKod $script:TT_OneCikanYok) + '</div></div>')
+        [void]$sb.AppendLine('<div class="kart one temiz"><h2>' + (Get-HtmlKod (T 'rapor.one_cikanlar')) + '</h2><div class="bos">' + (Get-HtmlKod $oneCikanYok) + '</div></div>')
     } else {
-        [void]$sb.AppendLine('<div class="kart one"><h2>Öne çıkanlar</h2><ul>')
+        [void]$sb.AppendLine('<div class="kart one"><h2>' + (Get-HtmlKod (T 'rapor.one_cikanlar')) + '</h2><ul>')
         foreach ($r in $one) {
             $rb = Get-RozetBilgi $r.Durum; $c = $renk[[string]$r.Durum]
             $rozet = ('<span class="rozet" style="background:{0};color:{1};border-color:{2}">{3}</span>' -f $c.Arka, $c.Yazi, $c.Kenar, (Get-HtmlKod $rb.Metin))
@@ -190,7 +201,7 @@ a{color:#2a5298}
     }
 
     # Ozet kutulari
-    [void]$sb.AppendLine('<div class="kart"><h2>Özet</h2><div class="ozet">')
+    [void]$sb.AppendLine('<div class="kart"><h2>' + (Get-HtmlKod (T 'rapor.ozet')) + '</h2><div class="ozet">')
     foreach ($k in $sayilar.Keys) {
         $r = Get-RozetBilgi $k; $c = $renk[$k]
         [void]$sb.AppendLine(('<div style="background:{0};border-color:{1};color:{2}"><b>{3}</b>{4}</div>' -f $c.Arka, $c.Kenar, $c.Yazi, $sayilar[$k], (Get-HtmlKod $r.Metin)))
@@ -198,8 +209,8 @@ a{color:#2a5298}
     [void]$sb.AppendLine('</div></div>')
 
     # Cihaz bilgisi
-    [void]$sb.AppendLine('<div class="kart"><h2>Cihaz Bilgisi</h2><table>')
-    if ($global:TT.Cihaz.Count -eq 0) { [void]$sb.AppendLine('<tr><td>Cihaz bilgisi toplanmadı.</td></tr>') }
+    [void]$sb.AppendLine('<div class="kart"><h2>' + (Get-HtmlKod (T 'rapor.cihaz_bilgisi')) + '</h2><table>')
+    if ($global:TT.Cihaz.Count -eq 0) { [void]$sb.AppendLine('<tr><td>' + (Get-HtmlKod (T 'rapor.cihaz_toplanmadi')) + '</td></tr>') }
     foreach ($k in $global:TT.Cihaz.Keys) {
         $v = [string]$global:TT.Cihaz[$k]
         $vHtml = (Get-HtmlKod $v) -replace ' \| ', '<br>'
@@ -211,9 +222,9 @@ a{color:#2a5298}
     # Test sonuclari (tur bazinda)
     $turlar = @($sonuclar | ForEach-Object { $_.Tur } | Select-Object -Unique)
     foreach ($tur in $turlar) {
-        $baslik = $tur; if (-not $baslik) { $baslik = 'Testler' }
+        $baslik = $tur; if (-not $baslik) { $baslik = T 'rapor.testler' }
         [void]$sb.AppendLine('<div class="kart"><h2>' + (Get-HtmlKod $baslik) + '</h2><table>')
-        [void]$sb.AppendLine('<tr><th style="width:110px">Durum</th><th style="width:200px">Kontrol</th><th>Sonuç</th><th style="width:70px">Saat</th></tr>')
+        [void]$sb.AppendLine('<tr><th style="width:110px">' + (Get-HtmlKod (T 'rapor.th_durum')) + '</th><th style="width:200px">' + (Get-HtmlKod (T 'rapor.th_kontrol')) + '</th><th>' + (Get-HtmlKod (T 'rapor.th_sonuc')) + '</th><th style="width:70px">' + (Get-HtmlKod (T 'rapor.th_saat')) + '</th></tr>')
         $gruplar = Get-GrupluSonuclar @($sonuclar | Where-Object { $_.Tur -eq $tur })
         foreach ($gr in $gruplar) {
             [void]$sb.AppendLine('<tr class="grup"><td colspan="4">' + (Get-HtmlKod $gr.Grup) + '</td></tr>')
@@ -230,12 +241,12 @@ a{color:#2a5298}
         }
         [void]$sb.AppendLine('</table></div>')
     }
-    if ($turlar.Count -eq 0) { [void]$sb.AppendLine('<div class="kart"><h2>Testler</h2>Henüz test sonucu yok.</div>') }
+    if ($turlar.Count -eq 0) { [void]$sb.AppendLine('<div class="kart"><h2>' + (Get-HtmlKod (T 'rapor.testler')) + '</h2>' + (Get-HtmlKod (T 'rapor.sonuc_yok')) + '</div>') }
 
     # Ekler
     $ekler = @($global:TT.Ekler | Where-Object { Test-Path -LiteralPath (Join-Path $rd $_.Yol) })
     if ($ekler.Count -gt 0) {
-        [void]$sb.AppendLine('<div class="kart"><h2>Ek Dosyalar</h2><table>')
+        [void]$sb.AppendLine('<div class="kart"><h2>' + (Get-HtmlKod (T 'rapor.ek_dosyalar')) + '</h2><table>')
         foreach ($e in $ekler) {
             $href = [Uri]::EscapeDataString([string]$e.Yol)
             [void]$sb.AppendLine('<tr><td class="etiket">' + (Get-HtmlKod $e.Ad) + '</td><td><a href="' + $href + '">' + (Get-HtmlKod $e.Yol) + '</a></td></tr>')
@@ -243,23 +254,23 @@ a{color:#2a5298}
         [void]$sb.AppendLine('</table></div>')
     }
 
-    [void]$sb.AppendLine('<div class="alt-bilgi">Bu rapor ölçülen değerleri ve kullanıcı gözlemlerini içerir. Oturum başlangıcı: ' + $global:TT.Baslangic.ToString('dd.MM.yyyy HH:mm') + '</div>')
+    [void]$sb.AppendLine('<div class="alt-bilgi">' + (Get-HtmlKod (T 'rapor.alt_bilgi')) + $global:TT.Baslangic.ToString($tarihBicimi, $inv) + '</div>')
     [void]$sb.AppendLine('</div></body></html>')
 
     $utf8 = New-Object System.Text.UTF8Encoding($true)
-    $htmlYol = Join-Path $rd 'RAPOR.html'
+    $htmlYol = Join-Path $rd (Get-RaporDosyaAdi 'html')
     [IO.File]::WriteAllText($htmlYol, $sb.ToString(), $utf8)
 
-    # ---- RAPOR.txt ----
+    # ---- RAPOR.txt / REPORT.txt ----
     $t = New-Object System.Text.StringBuilder
-    [void]$t.AppendLine('İKİNCİ EL LAPTOP TEST RAPORU')
+    [void]$t.AppendLine((T 'rapor.txt_baslik'))
     [void]$t.AppendLine('==========================================================')
-    [void]$t.AppendLine("Cihaz      : $cihazAd")
-    [void]$t.AppendLine('Oluşturulma: ' + $simdi.ToString('dd.MM.yyyy HH:mm'))
+    [void]$t.AppendLine((T 'rapor.txt_cihaz') + $cihazAd)
+    [void]$t.AppendLine((T 'rapor.txt_olusturma') + $simdi.ToString($tarihBicimi, $inv))
     [void]$t.AppendLine('')
-    [void]$t.AppendLine('ÖNE ÇIKANLAR')
+    [void]$t.AppendLine((T 'rapor.txt_one_cikanlar'))
     [void]$t.AppendLine('----------------------------------------------------------')
-    if ($one.Count -eq 0) { [void]$t.AppendLine($script:TT_OneCikanYok) }
+    if ($one.Count -eq 0) { [void]$t.AppendLine($oneCikanYok) }
     foreach ($r in $one) {
         $rb = Get-RozetBilgi $r.Durum
         $turEk = ''
@@ -267,14 +278,14 @@ a{color:#2a5298}
         [void]$t.AppendLine(('[ ' + ([string]$rb.Metin).PadRight(7) + ' ] ' + $r.Adim + ': ' + $r.Deger + $turEk))
     }
     [void]$t.AppendLine('')
-    [void]$t.AppendLine('ÖZET: ' +(($sayilar.Keys | ForEach-Object { (Get-RozetBilgi $_).Metin + ' ' + $sayilar[$_] }) -join '  ·  '))
+    [void]$t.AppendLine((T 'rapor.txt_ozet') + (($sayilar.Keys | ForEach-Object { (Get-RozetBilgi $_).Metin + ' ' + $sayilar[$_] }) -join '  ·  '))
     [void]$t.AppendLine('')
-    [void]$t.AppendLine('CİHAZ BİLGİSİ')
+    [void]$t.AppendLine((T 'rapor.txt_cihaz_bilgisi'))
     [void]$t.AppendLine('----------------------------------------------------------')
     foreach ($k in $global:TT.Cihaz.Keys) { [void]$t.AppendLine(([string]$k).PadRight(24) + ': ' + $global:TT.Cihaz[$k]) }
     foreach ($tur in $turlar) {
         [void]$t.AppendLine('')
-        [void]$t.AppendLine(([string]$tur).ToUpper([Globalization.CultureInfo]'tr-TR'))
+        [void]$t.AppendLine(([string]$tur).ToUpper($kultur))
         [void]$t.AppendLine('----------------------------------------------------------')
         foreach ($gr in (Get-GrupluSonuclar @($sonuclar | Where-Object { $_.Tur -eq $tur }))) {
             [void]$t.AppendLine('  » ' + $gr.Grup)
@@ -287,10 +298,10 @@ a{color:#2a5298}
     }
     if ($ekler.Count -gt 0) {
         [void]$t.AppendLine('')
-        [void]$t.AppendLine('EK DOSYALAR')
+        [void]$t.AppendLine((T 'rapor.txt_ek_dosyalar'))
         foreach ($e in $ekler) { [void]$t.AppendLine(' - ' + $e.Yol + '  (' + $e.Ad + ')') }
     }
-    [IO.File]::WriteAllText((Join-Path $rd 'RAPOR.txt'), $t.ToString(), $utf8)
+    [IO.File]::WriteAllText((Join-Path $rd (Get-RaporDosyaAdi 'txt')), $t.ToString(), $utf8)
     return $htmlYol
 }
 
@@ -298,14 +309,17 @@ function Open-SonRapor {
     $yol = $null
     try {
         if ($global:TT.RaporDizini) {
-            $a = Join-Path $global:TT.RaporDizini 'RAPOR.html'
+            $a = Join-Path $global:TT.RaporDizini (Get-RaporDosyaAdi 'html')
             if (Test-Path -LiteralPath $a) { $yol = $a }
         }
         if (-not $yol) {
+            # En son yazilan rapor (RAPOR.html veya REPORT.html; hangi dilde olusturulduysa)
+            $adlar = @($script:TT_RaporAdlari | ForEach-Object { $_ + '.html' })
             $adaylar = @()
             foreach ($kok in @($global:TT.RaporKok, (Join-Path $env:TEMP 'laptop_test_raporlari'))) {
                 if (Test-Path -LiteralPath $kok) {
-                    $adaylar += @(Get-ChildItem -LiteralPath $kok -Recurse -Filter 'RAPOR.html' -File -ErrorAction SilentlyContinue)
+                    $adaylar += @(Get-ChildItem -LiteralPath $kok -Recurse -Filter '*.html' -File -ErrorAction SilentlyContinue |
+                        Where-Object { $adlar -contains $_.Name })
                 }
             }
             $son = $adaylar | Sort-Object LastWriteTime -Descending | Select-Object -First 1
@@ -313,13 +327,13 @@ function Open-SonRapor {
         }
     } catch { }
     if (-not $yol) {
-        Write-Rozet 'BILGI' 'Henüz oluşturulmuş bir rapor yok. Önce bir tur çalıştır.'
+        Write-Rozet 'BILGI' (T 'rapor.henuz_yok')
         return
     }
     try {
         Open-Sayfa $yol
-        Write-Rozet 'BILGI' ("Rapor açıldı: " + $yol)
+        Write-Rozet 'BILGI' (T 'rapor.acildi' $yol)
     } catch {
-        Write-Rozet 'ATLANDI' ('Rapor açılamadı – ' + (Get-KisaHata $_))
+        Write-Rozet 'ATLANDI' (T 'rapor.acilamadi' (Get-KisaHata $_))
     }
 }

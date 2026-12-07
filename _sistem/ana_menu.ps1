@@ -1,13 +1,15 @@
 ﻿# =====================================================================
 #  ana_menu.ps1  -  Ikinci el laptop test araci (ana menu)
 #  Windows PowerShell 5.1 uyumlu. UTF-8 BOM ile kaydedilmelidir.
-#  Kullanim:  powershell -NoProfile -ExecutionPolicy Bypass -File ana_menu.ps1 [-OtoTest]
+#  Kullanim:  powershell -NoProfile -ExecutionPolicy Bypass -File ana_menu.ps1 [-Dil tr|en] [-OtoTest]
+#     -Dil     : arayuz ve rapor dili (varsayilan tr). Metinler _sistem\dil\*.psd1 dosyalarindadir.
 #     -OtoTest : yalnizca otomatik adimlari (sistem, guvenlik, batarya, disk, hata gecmisi,
 #                aygit yoneticisi, ag; parlaklik yalnizca bilgi olarak) soru sormadan
 #                calistirir, rapor yazar ve cikar.
 #  (Test* parametreleri yalnizca gelistirme amaclidir; normal kullanimda gerekmez.)
 # =====================================================================
 param(
+    [string]$Dil = 'tr',
     [switch]$OtoTest,
     [string]$TestKultur = '',
     [switch]$TestAscii,
@@ -20,10 +22,13 @@ $ErrorActionPreference = 'SilentlyContinue'
 $ProgressPreference    = 'SilentlyContinue'
 Set-StrictMode -Off
 
+$Dil = ([string]$Dil).Trim().ToLowerInvariant()
+if ($Dil -ne 'en') { $Dil = 'tr' }
+
 # ---------------------------------------------------------------------
 #  Kultur: ayristirma ve buyuk/kucuk harf karsilastirmalari kulturden
 #  bagimsiz olmali (Turkce 'i'/'I' sorunu, virgullu ondalik vb.).
-#  Gosterilen sayilar ortak.ps1'de acikca tr-TR ile bicimlenir.
+#  Gosterilen sayilar ortak.ps1'de secili dilin kulturuyle bicimlenir.
 # ---------------------------------------------------------------------
 if ($TestKultur) {
     try {
@@ -40,12 +45,42 @@ $SistemDizini = $PSScriptRoot
 if (-not $SistemDizini) { $SistemDizini = Split-Path -Parent $MyInvocation.MyCommand.Path }
 $KokDizin = Split-Path -Parent $SistemDizini
 
+# ---------------------------------------------------------------------
+#  On metinler: moduller ve dil dosyalari yuklenmeden (veya yuklenemediginde)
+#  gosterilen birkac mesaj. PowerShell < 5'te dil dosyalari okunamadigi icin
+#  burada tutulur; diger tum metinler _sistem\dil\*.psd1 dosyalarindadir.
+# ---------------------------------------------------------------------
+$OnMetin = @{
+    tr = @{
+        Bilgi      = '  [ BİLGİ   ] '
+        Calismiyor = '  Otomatik testler bu bilgisayarda çalıştırılamıyor. Tarayıcı sayfaları yine de kullanılabilir:'
+        CikisEnter = '  Çıkmak için Enter'
+        PsEski     = 'PowerShell {0} bulundu; en az 5.1 gerekir (Windows 10 / 11).'
+        Kisitli    = 'PowerShell bu bilgisayarda kısıtlı modda çalışıyor (kurumsal güvenlik ilkesi).'
+        Win10      = 'Bu araç Windows 10 veya 11 gerektirir (bulunan: {0}, derleme {1}).'
+        ModulBozuk = '  [ UYARI   ] Program dosyaları eksik veya bozuk:'
+        ModulKontrol = '  USB bellekteki _sistem\moduller klasörünü kontrol et.'
+        DosyaYok   = 'dosya yok'
+    }
+    en = @{
+        Bilgi      = '  [ INFO    ] '
+        Calismiyor = '  Automatic tests cannot run on this computer. The browser pages can still be used:'
+        CikisEnter = '  Press Enter to exit'
+        PsEski     = 'PowerShell {0} found; at least 5.1 is required (Windows 10 / 11).'
+        Kisitli    = 'PowerShell runs in restricted mode on this computer (corporate security policy).'
+        Win10      = 'This tool requires Windows 10 or 11 (found: {0}, build {1}).'
+        ModulBozuk = '  [ WARNING ] Program files are missing or damaged:'
+        ModulKontrol = '  Check the _sistem\moduller folder on the USB stick.'
+        DosyaYok   = 'file missing'
+    }
+}[$Dil]
+
 function Write-SadeceSayfalar {
     # Program calisamadiginda kullanicinin yine de kullanabilecegi tarayici sayfalari
     param([string]$Sebep)
     Write-Host ''
-    Write-Host ('  [ BİLGİ   ] ' + $Sebep) -ForegroundColor Cyan
-    Write-Host '  Otomatik testler bu bilgisayarda çalıştırılamıyor. Tarayıcı sayfaları yine de kullanılabilir:' -ForegroundColor Gray
+    Write-Host ($OnMetin.Bilgi + $Sebep) -ForegroundColor Cyan
+    Write-Host $OnMetin.Calismiyor -ForegroundColor Gray
     Write-Host ('    ' + (Join-Path $KokDizin 'KONTROL_LISTESI.html')) -ForegroundColor White
     foreach ($s in @('ekran.html', 'klavye_touchpad.html', 'ses.html', 'kamera_mikrofon.html')) {
         Write-Host ('    ' + (Join-Path (Join-Path $SistemDizini 'test_sayfalari') $s)) -ForegroundColor White
@@ -53,7 +88,7 @@ function Write-SadeceSayfalar {
     Write-Host ''
     if (-not $OtoTest) {
         try { Invoke-Item -LiteralPath (Join-Path $KokDizin 'KONTROL_LISTESI.html') -ErrorAction Stop } catch { }
-        try { $null = Read-Host '  Çıkmak için Enter' } catch { }
+        try { $null = Read-Host $OnMetin.CikisEnter } catch { }
     }
 }
 
@@ -61,11 +96,11 @@ function Write-SadeceSayfalar {
 #  On kontroller: PowerShell surumu, 64-bit, dil modu
 # ---------------------------------------------------------------------
 if ($PSVersionTable.PSVersion.Major -lt 5) {
-    Write-SadeceSayfalar ('PowerShell ' + $PSVersionTable.PSVersion.ToString() + ' bulundu; en az 5.1 gerekir (Windows 10 / 11).')
+    Write-SadeceSayfalar ($OnMetin.PsEski -f $PSVersionTable.PSVersion.ToString())
     exit 3
 }
 
-# 32-bit PowerShell (SysWOW64) ile acildiysa 64-bit PowerShell ile yeniden baslat
+# 32-bit PowerShell (SysWOW64) ile acildiysa 64-bit PowerShell ile yeniden baslat (parametreler, -Dil dahil, aktarilir)
 try {
     if ([Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProcess -and $env:TT_64BIT_DENENDI -ne '1') {
         $ps64 = Join-Path $env:SystemRoot 'Sysnative\WindowsPowerShell\v1.0\powershell.exe'
@@ -84,12 +119,13 @@ try {
 } catch { }
 
 if ([string]$ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
-    Write-SadeceSayfalar 'PowerShell bu bilgisayarda kısıtlı modda çalışıyor (kurumsal güvenlik ilkesi).'
+    Write-SadeceSayfalar $OnMetin.Kisitli
     exit 4
 }
 
 # ---------------------------------------------------------------------
-#  Moduller
+#  Moduller. ortak.ps1 ilk yuklenir ve dil hemen secilir; boylece diger
+#  moduller yuklenirken kullanilan metinler de secili dilde olur.
 # ---------------------------------------------------------------------
 $ModulDizini = Join-Path $SistemDizini 'moduller'
 $modulYuklemeHatasi = @()
@@ -97,8 +133,9 @@ $modulYuklemeHatasi = @()
 foreach ($m in @('ortak.ps1', 'rapor.ps1', 'sistem_bilgisi.ps1', 'batarya.ps1', 'disk.ps1', 'ag.ps1')) {
     $yol = Join-Path $ModulDizini $m
     try {
-        if (-not (Test-Path -LiteralPath $yol)) { throw "dosya yok" }
+        if (-not (Test-Path -LiteralPath $yol)) { throw $OnMetin.DosyaYok }
         . $yol
+        if ($m -eq 'ortak.ps1') { Initialize-Dil -Dil $Dil }
     } catch {
         $modulYuklemeHatasi += "$m ($($_.Exception.Message))"
     }
@@ -108,7 +145,7 @@ $global:TT_EksikModul = @()
 foreach ($m in @('guvenlik.ps1', 'saglik_gecmisi.ps1', 'parlaklik.ps1', 'marka_testi.ps1')) {
     $yol = Join-Path $ModulDizini $m
     try {
-        if (-not (Test-Path -LiteralPath $yol)) { throw "dosya yok" }
+        if (-not (Test-Path -LiteralPath $yol)) { throw $OnMetin.DosyaYok }
         . $yol
     } catch {
         $global:TT_EksikModul += $m
@@ -116,10 +153,10 @@ foreach ($m in @('guvenlik.ps1', 'saglik_gecmisi.ps1', 'parlaklik.ps1', 'marka_t
 }
 if ($modulYuklemeHatasi.Count -gt 0 -or -not (Get-Command Initialize-TT -ErrorAction SilentlyContinue)) {
     Write-Host ''
-    Write-Host '  [ UYARI   ] Program dosyaları eksik veya bozuk:' -ForegroundColor Red
+    Write-Host $OnMetin.ModulBozuk -ForegroundColor Red
     foreach ($h in $modulYuklemeHatasi) { Write-Host "              $h" -ForegroundColor Yellow }
-    Write-Host '  USB bellekteki _sistem\moduller klasörünü kontrol et.' -ForegroundColor Gray
-    if (-not $OtoTest) { try { $null = Read-Host '  Çıkmak için Enter' } catch { } }
+    Write-Host $OnMetin.ModulKontrol -ForegroundColor Gray
+    if (-not $OtoTest) { try { $null = Read-Host $OnMetin.CikisEnter } catch { } }
     exit 1
 }
 
@@ -134,11 +171,11 @@ $global:TT.TestSaltOkunur = [bool]$TestSaltOkunur
 $global:TT_Job = $null
 
 if ($global:TT.WinMajor -lt 10) {
-    Write-SadeceSayfalar ("Bu araç Windows 10 veya 11 gerektirir (bulunan: $($global:TT.WinAd), derleme $($global:TT.Derleme)).")
+    Write-SadeceSayfalar ($OnMetin.Win10 -f $global:TT.WinAd, $global:TT.Derleme)
     exit 2
 }
 
-try { $Host.UI.RawUI.WindowTitle = 'İkinci El Laptop Test Aracı' } catch { }
+try { $Host.UI.RawUI.WindowTitle = (T 'menu.pencere_baslik') } catch { }
 if (-not $OtoTest) {
     try {
         $raw = $Host.UI.RawUI
@@ -160,54 +197,79 @@ try {
     }
 } catch { }
 
+# Tarayici sayfalari dili _sistem\test_sayfalari\dil.js dosyasindan okur.
+# Salt okunur bellekte yazilamazsa sessizce gecilir (sayfalar kendi dil secimine duser).
+function Set-SayfaDili {
+    try {
+        $yol = Join-Path (Join-Path $SistemDizini 'test_sayfalari') 'dil.js'
+        $icerik = "window.TT_DIL = '$Dil';"
+        if ((Test-Path -LiteralPath $yol) -and ([IO.File]::ReadAllText($yol) -eq $icerik)) { return }
+        [IO.File]::WriteAllText($yol, $icerik, (New-Object System.Text.UTF8Encoding($false)))
+    } catch { }
+}
+Set-SayfaDili
+
 # ---------------------------------------------------------------------
 #  Uyumluluk ozeti
 # ---------------------------------------------------------------------
+function Get-EvetHayir {
+    param([bool]$Deger)
+    if ($Deger) { return (T 'menu.evet') }
+    return (T 'menu.hayir')
+}
+
 function Write-Uyumluluk {
-    Write-Bolum 'Uyumluluk' 'DarkCyan'
+    Write-Bolum (T 'menu.uyumluluk') 'DarkCyan'
     $psS = "$($PSVersionTable.PSVersion.Major).$($PSVersionTable.PSVersion.Minor)"
     $w = $global:TT.WinAd
     if ($global:TT.WinSurum) { $w += " $($global:TT.WinSurum)" }
-    $w += " (derleme $($global:TT.Derleme)) · $($global:TT.Mimari) · PowerShell $psS"
+    $w += (T 'menu.uyum_derleme' $global:TT.Derleme) + " · $($global:TT.Mimari) · PowerShell $psS"
     if ($global:TT.Derleme -gt 0 -and $global:TT.Derleme -lt 17763) {
-        Write-Rozet 'DIKKAT' ($w + ' · eski Windows 10 sürümü; bazı ölçümler eksik kalabilir')
+        Write-Rozet 'DIKKAT' ($w + (T 'menu.uyum_eski_win'))
     } else {
         Write-Rozet 'IYI' $w
     }
     if ($global:TT.Mimari -eq 'ARM64') {
-        Write-Rozet 'BILGI' 'ARM64 işlemci: donanım sürücüsü gerektiren araçlar bu cihazda çalışmaz; ilgili adımlar atlanır.'
+        Write-Rozet 'BILGI' (T 'menu.uyum_arm64')
     }
 
-    $y = 'Yönetici: ' + $(if ($global:TT.Yonetici) { 'evet' } else { 'hayır' }) + ' · S modu: ' + $(if ($global:TT.SModu) { 'açık' } else { 'kapalı' })
+    $smodu = $(if ($global:TT.SModu) { T 'menu.acik' } else { T 'menu.kapali' })
+    $y = T 'menu.uyum_yetki' (Get-EvetHayir $global:TT.Yonetici) $smodu
     if ($global:TT.SModu) {
-        Write-Rozet 'UYARI' ($y + ' — .exe araçlar çalışmaz; tarayıcı sayfaları ve Windows ölçümleri kullanılır')
+        Write-Rozet 'UYARI' ($y + (T 'menu.uyum_smodu'))
     } elseif (-not $global:TT.Yonetici) {
-        Write-Rozet 'DIKKAT' ($y + ' — disk S.M.A.R.T. ve bazı ölçümler sınırlı kalır')
-        Write-Not 'Tam ölçüm için BASLAT.bat ile başlatıp yönetici izni sorusuna "Evet" demen önerilir.'
+        Write-Rozet 'DIKKAT' ($y + (T 'menu.uyum_yetkisiz'))
+        Write-Not (T 'menu.uyum_yetkisiz_not')
     } else {
         Write-Rozet 'IYI' $y
     }
 
+    # Yalnizca test adimlarinda kullanilan araclar (manifestte Adimda = $true)
     $g = @{ hazir = @(); yonetici = @(); uyumsuz = @(); yok = @(); smodu = @() }
-    foreach ($k in @($global:TT_AracTanim.Keys)) {
+    $adimAraclari = @($global:TT_AracTanim.Keys | Where-Object { $global:TT_AracTanim[$_].Adimda })
+    if ($adimAraclari.Count -eq 0) { Write-Rozet 'ATLANDI' (T 'menu.uyum_manifest_yok') }
+    foreach ($k in $adimAraclari) {
         $b = Get-AracBilgi $k
         $g[$b.Durum] += $b.Ad
     }
-    if ($g.hazir.Count -gt 0)    { Write-Rozet 'IYI' ('Hazır araçlar: ' + ($g.hazir -join ', ')) }
-    if ($g.yonetici.Count -gt 0) { Write-Rozet 'DIKKAT' ('Yönetici yetkisi isteyen: ' + ($g.yonetici -join ', ') + ' (yerine Windows bilgisi kullanılır)') }
-    if ($g.uyumsuz.Count -gt 0)  { Write-Rozet 'BILGI' ('Bu cihazda çalışmayan: ' + ($g.uyumsuz -join ', ') + ' (adımları atlanır)') }
-    if ($g.yok.Count -gt 0)      { Write-Rozet 'ATLANDI' ('Bulunamayan: ' + ($g.yok -join ', ') + ' (araclar klasörü eksik olabilir)') }
-    if ($global:TT_Ascii)        { Write-Rozet 'BILGI' 'Konsol sınırlı karakter modunda; bazı semboller sade gösterilir.' }
+    if ($g.hazir.Count -gt 0)    { Write-Rozet 'IYI' (T 'menu.uyum_hazir' ($g.hazir -join ', ')) }
+    if ($g.yonetici.Count -gt 0) { Write-Rozet 'DIKKAT' (T 'menu.uyum_yonetici_isteyen' ($g.yonetici -join ', ')) }
+    if ($g.uyumsuz.Count -gt 0)  { Write-Rozet 'BILGI' (T 'menu.uyum_uyumsuz' ($g.uyumsuz -join ', ')) }
+    if ($g.yok.Count -gt 0) {
+        Write-Rozet 'ATLANDI' (T 'menu.uyum_yok' ($g.yok -join ', '))
+        Write-Rozet 'BILGI' (T 'menu.uyum_indir_bilgi')
+    }
+    if ($global:TT_Ascii)        { Write-Rozet 'BILGI' (T 'menu.uyum_ascii') }
     $eksikM = @($global:TT_EksikModul)
     if ($eksikM.Count -gt 0) {
-        Write-Rozet 'ATLANDI' ('Yüklenemeyen program dosyası: ' + ($eksikM -join ', ') + ' (ilgili adımlar atlanır; _sistem\moduller klasörünü kontrol et)')
+        Write-Rozet 'ATLANDI' (T 'menu.uyum_eksik_modul' ($eksikM -join ', '))
     }
 
-    $ozet = "$w · yönetici: " + $(if ($global:TT.Yonetici) { 'evet' } else { 'hayır' })
-    if ($g.uyumsuz.Count -gt 0) { $ozet += ' · çalışmayan: ' + ($g.uyumsuz -join ', ') }
-    if ($g.yok.Count -gt 0) { $ozet += ' · bulunamayan: ' + ($g.yok -join ', ') }
-    if ($eksikM.Count -gt 0) { $ozet += ' · yüklenemeyen modül: ' + ($eksikM -join ', ') }
-    Set-Cihaz 'Uyumluluk' $ozet
+    $ozet = $w + (T 'menu.ozet_yonetici' (Get-EvetHayir $global:TT.Yonetici))
+    if ($g.uyumsuz.Count -gt 0) { $ozet += T 'menu.ozet_calismayan' ($g.uyumsuz -join ', ') }
+    if ($g.yok.Count -gt 0) { $ozet += T 'menu.ozet_bulunamayan' ($g.yok -join ', ') }
+    if ($eksikM.Count -gt 0) { $ozet += T 'menu.ozet_eksik_modul' ($eksikM -join ', ') }
+    Set-Cihaz (T 'menu.uyumluluk') $ozet
 }
 
 # ---------------------------------------------------------------------
@@ -219,10 +281,10 @@ function Write-Ozet {
     Write-Host ''
     Write-Cizgi -Renk 'Green' -Karakter '═'
     Write-Renkli '  ' -AyniSatir
-    Write-Renkli (" $Tur · ÖZET ") 'Black' -AyniSatir -Arka 'Green'
+    Write-Renkli (T 'menu.ozet_baslik' $Tur) 'Black' -AyniSatir -Arka 'Green'
     Write-Renkli ''
     Write-Cizgi -Renk 'Green' -Karakter '═'
-    if ($liste.Count -eq 0) { Write-Not 'Kayıtlı sonuç yok.'; return }
+    if ($liste.Count -eq 0) { Write-Not (T 'menu.kayit_yok'); return }
     $gen = Get-KonsolGenislik
     $adG = 23
     if ($gen -lt 70) { $adG = 16 }
@@ -240,7 +302,7 @@ function Write-Ozet {
     }
     $s = Get-DurumSayilari $liste
     Write-Cizgi -Renk 'DarkGray'
-    Write-Renkli '  Toplam:  ' 'Gray' -AyniSatir
+    Write-Renkli (T 'menu.toplam') 'Gray' -AyniSatir
     foreach ($k in $s.Keys) {
         $rb = Get-RozetBilgi $k
         Write-Renkli ($rb.Metin + ' ' + $s[$k] + '   ') $rb.Renk -AyniSatir
@@ -249,10 +311,10 @@ function Write-Ozet {
 
     # One cikanlar: bu turdaki tum UYARI ve DIKKAT satirlari
     Write-Host ''
-    Write-Renkli '  Öne çıkanlar' 'White'
+    Write-Renkli ('  ' + (T 'rapor.one_cikanlar')) 'White'
     $one = Get-OneCikanlar $liste
     if ($one.Count -eq 0) {
-        Write-Renkli ('    ' + $script:TT_OneCikanYok) 'Green'
+        Write-Renkli ('    ' + (T 'rapor.one_cikan_yok')) 'Green'
         return
     }
     $genis = $gen - 2 - 11 - 2
@@ -271,7 +333,7 @@ function Invoke-ModulKomutu {
     # Ek modul fonksiyonunu cagirir; modul yuklenemediyse anlasilir bir sebeple adim atlanir.
     param([string]$Komut, [string]$Modul)
     if (-not (Get-Command $Komut -CommandType Function -ErrorAction SilentlyContinue)) {
-        throw "program dosyası yüklenemedi ($Modul)"
+        throw (T 'menu.modul_yok' $Modul)
     }
     & $Komut
 }
@@ -280,11 +342,11 @@ function Write-RaporKaydi {
     try {
         $y = Save-Rapor
         Write-Host ''
-        Write-Rozet 'BILGI' 'Rapor kaydedildi:'
+        Write-Rozet 'BILGI' (T 'menu.rapor_kaydedildi')
         Write-Renkli ('    ' + $global:TT.RaporDizini) 'Cyan'
         return $y
     } catch {
-        Write-Rozet 'ATLANDI' ('Rapor yazılamadı – ' + (Get-KisaHata $_))
+        Write-Rozet 'ATLANDI' (T 'menu.rapor_yazilamadi' (Get-KisaHata $_))
         return $null
     }
 }
@@ -296,95 +358,23 @@ function Reset-TurSonuclari {
     $global:TT.Sonuclar = $kalan
 }
 
-# ---------------------------------------------------------------------
-#  Etkilesimli sayfa testleri
-# ---------------------------------------------------------------------
-function Invoke-SayfaTesti {
-    param([string]$Ad, [string]$Sayfa, [string[]]$Talimat, [string]$Soru = 'Sorun var mı?', [scriptblock]$Ek = $null)
-    $yol = $Sayfa
-    if (-not [IO.Path]::IsPathRooted($Sayfa)) { $yol = Join-Path $global:TT.SayfaDizini $Sayfa }
-    Open-Sayfa $yol
-    Write-Rozet 'BILGI' ('Test sayfası tarayıcıda açıldı: ' + (Split-Path -Leaf $yol))
-    Write-Host ''
-    Write-Talimat $Talimat
-    Write-Host ''
-    if ($Ek) { try { & $Ek } catch { } }
-    $c = Read-EH $Soru
-    switch ($c) {
-        'H' { Add-Sonuc -Adim $Ad -Durum 'IYI' -Deger "${Ad}: sorun gözlenmedi" }
-        'E' {
-            $not = Read-Metin 'Kısa not (ne gözlendi?)'
-            $d = "${Ad}: kullanıcı sorun bildirdi"
-            Add-Sonuc -Adim $Ad -Durum 'UYARI' -Deger $d -Not $not
-        }
-        default { Add-Sonuc -Adim $Ad -Durum 'ATLANDI' -Deger "$Ad – kullanıcı tarafından atlandı" }
-    }
+function Start-Tur {
+    # Turu etkin yapar, ayni turun onceki sonuclarini temizler ve rapor klasorunu hazirlar.
+    param([string]$Tur)
+    $global:TT.AktifTur = $Tur
+    Reset-TurSonuclari $Tur
+    try { $null = Initialize-RaporDizini } catch { Write-Rozet 'ATLANDI' (T 'menu.rapor_klasoru_yok' (Get-KisaHata $_)) }
 }
 
-# ---------------------------------------------------------------------
-#  HIZLI TUR
-# ---------------------------------------------------------------------
-function Start-HizliTur {
-    $tur = 'Hızlı Tur'
-    $global:TT.AktifTur = $tur
-    Reset-TurSonuclari $tur
-    try { $null = Initialize-RaporDizini } catch { Write-Rozet 'ATLANDI' ('Rapor klasörü oluşturulamadı – ' + (Get-KisaHata $_)) }
-
-    $adimlar = @(
-        @{ Ad = 'Sistem Bilgisi'; Grup = 'Cihaz bilgisi'; Blok = { Invoke-SistemBilgisi } },
-        @{ Ad = 'Güvenlik'; Grup = 'Güvenlik'; Blok = { Invoke-ModulKomutu 'Invoke-GuvenlikKontrolu' 'guvenlik.ps1' } },
-        @{ Ad = 'Batarya'; Grup = 'Donanım sağlığı'; Blok = { Invoke-Batarya } },
-        @{ Ad = 'Disk Sağlığı'; Grup = 'Donanım sağlığı'; Blok = { Invoke-Disk } },
-        @{ Ad = 'Donanım Hata Geçmişi'; Grup = 'Donanım sağlığı'; Blok = { Invoke-ModulKomutu 'Invoke-DonanimHataGecmisi' 'saglik_gecmisi.ps1' } },
-        @{ Ad = 'Aygıt Yöneticisi'; Grup = 'Donanım sağlığı'; Blok = { Invoke-ModulKomutu 'Invoke-AygitHatalari' 'saglik_gecmisi.ps1' } },
-        @{ Ad = 'Wi-Fi ve Bluetooth'; Grup = 'Donanım sağlığı'; Blok = { Invoke-Ag } },
-        @{ Ad = 'Ekran'; Grup = 'Etkileşimli testler'; Blok = {
-                Invoke-SayfaTesti -Ad 'Ekran' -Sayfa 'ekran.html' -Talimat @(
-                    'Tarayıcıda F11 ile tam ekran yap.',
-                    'Tıklayarak veya boşluk tuşuyla renkleri değiştir.',
-                    'Her renkte ölü/takılı piksel, leke, renk bozulması ve kenarlarda ışık sızması ara.',
-                    'Bitince F11 ile tam ekrandan çık ve bu pencereye dön.')
-            } },
-        @{ Ad = 'Ekran Parlaklığı'; Grup = 'Etkileşimli testler'; Blok = { Invoke-ModulKomutu 'Invoke-ParlaklikTesti' 'parlaklik.ps1' } },
-        @{ Ad = 'Klavye ve Touchpad'; Grup = 'Etkileşimli testler'; Blok = {
-                Invoke-SayfaTesti -Ad 'Klavye ve Touchpad' -Sayfa 'klavye_touchpad.html' -Talimat @(
-                    'Tüm tuşlara tek tek bas; sayfada basılan tuşlar işaretlenir.',
-                    'Fn kombinasyonlarını (ses, parlaklık, klavye ışığı) dene.',
-                    'Touchpad ile imleci her köşeye götür; sol/sağ tık ve iki parmak kaydırmayı dene.',
-                    'Bitince bu pencereye dön.')
-            } },
-        @{ Ad = 'Ses'; Grup = 'Etkileşimli testler'; Blok = {
-                Invoke-SayfaTesti -Ad 'Ses' -Sayfa 'ses.html' -Talimat @(
-                    'Sol ve sağ hoparlör testlerini çal; sesin doğru taraftan geldiğini kontrol et.',
-                    'Sesi yükselterek cızırtı/titreşim olup olmadığını dinle.',
-                    'Varsa kulaklık girişini de dene.',
-                    'Bitince bu pencereye dön.')
-            } },
-        @{ Ad = 'Kamera ve Mikrofon'; Grup = 'Etkileşimli testler'; Blok = {
-                Invoke-SayfaTesti -Ad 'Kamera ve Mikrofon' -Sayfa 'kamera_mikrofon.html' -Talimat @(
-                    'Tarayıcı kamera/mikrofon izni isterse "İzin ver" de.',
-                    'Görüntünün net olduğunu ve mikrofon seviyesinin konuşunca hareket ettiğini kontrol et.',
-                    'Bitince bu pencereye dön.') -Ek {
-                    $k = Read-EH 'Sayfada kamera açılmadıysa Windows Kamera uygulamasını açayım mı?'
-                    if ($k -eq 'E') { try { Open-Sayfa 'microsoft.windows.camera:' } catch { Write-Rozet 'ATLANDI' 'Kamera uygulaması açılamadı (bu cihazda kamera veya Kamera uygulaması olmayabilir)' } }
-                }
-            } },
-        @{ Ad = 'Şarj Testi (adaptör tak/çıkar)'; Grup = 'Etkileşimli testler'; Blok = { Invoke-SarjTesti } },
-        @{ Ad = 'Fiziksel Kontrol'; Grup = 'Etkileşimli testler'; Blok = {
-                Invoke-SayfaTesti -Ad 'Fiziksel Kontrol' -Sayfa (Join-Path $global:TT.Kok 'KONTROL_LISTESI.html') -Talimat @(
-                    'Açılan kontrol listesindeki maddeleri sırayla gözden geçir.',
-                    'Kasa, menteşe, portlar, şarj girişi, vidalar ve etiketlere bak.',
-                    'Bitince bu pencereye dön.') -Soru 'Kontrol listesinde sorun görülen madde var mı?'
-            } }
-    )
-
-    Invoke-Adimlar -Adimlar $adimlar -Tur $tur
-    Write-Ozet $tur
+function Complete-Tur {
+    param([string]$Tur)
+    Write-Ozet $Tur
     $null = Write-RaporKaydi
 }
 
 function Invoke-Adimlar {
-    # Adim listesini sirayla, her adimi guvenli sekilde calistirir. Her sonuc adimin rapor bolumuyle (Grup) kaydedilir.
+    # Adim listesini sirayla, her adimi guvenli sekilde calistirir. Her sonuc adimin rapor
+    # bolumu anahtariyla (Grup: cihaz, guvenlik, saglik, etkilesim, yuk, marka) kaydedilir.
     param($Adimlar, [string]$Tur)
     $toplam = @($Adimlar).Count
     try {
@@ -400,9 +390,90 @@ function Invoke-Adimlar {
 }
 
 # ---------------------------------------------------------------------
+#  Etkilesimli sayfa testleri
+# ---------------------------------------------------------------------
+function Invoke-SayfaTesti {
+    param([string]$Ad, [string]$Sayfa, [string[]]$Talimat, [string]$Soru = '', [scriptblock]$Ek = $null)
+    if (-not $Soru) { $Soru = T 'menu.sorun_var_mi' }
+    $yol = $Sayfa
+    if (-not [IO.Path]::IsPathRooted($Sayfa)) { $yol = Join-Path $global:TT.SayfaDizini $Sayfa }
+    Open-Sayfa $yol
+    Write-Rozet 'BILGI' (T 'menu.sayfa_acildi' (Split-Path -Leaf $yol))
+    Write-Host ''
+    Write-Talimat $Talimat
+    Write-Host ''
+    if ($Ek) { try { & $Ek } catch { } }
+    $c = Read-EH $Soru
+    switch ($c) {
+        'H' { Add-Sonuc -Adim $Ad -Durum 'IYI' -Deger (T 'menu.sorun_yok' $Ad) }
+        'E' {
+            $not = Read-Metin (T 'menu.kisa_not')
+            Add-Sonuc -Adim $Ad -Durum 'UYARI' -Deger (T 'menu.sorun_bildirildi' $Ad) -Not $not
+        }
+        default { Add-Sonuc -Adim $Ad -Durum 'ATLANDI' -Deger (T 'menu.kullanici_atladi' $Ad) }
+    }
+}
+
+# ---------------------------------------------------------------------
+#  Adim listeleri. Ad: gosterilen ad (ve sonuc satirinin adi), Grup: rapor bolumu anahtari.
+# ---------------------------------------------------------------------
+function Get-OtomatikAdimlar {
+    # Soru sormayan adimlar: Hizli Tur'un basi ve -OtoTest (ayni sira)
+    return @(
+        @{ Ad = (T 'menu.adim.sistem');       Grup = 'cihaz';    Blok = { Invoke-SistemBilgisi } },
+        @{ Ad = (T 'menu.adim.guvenlik');     Grup = 'guvenlik'; Blok = { Invoke-ModulKomutu 'Invoke-GuvenlikKontrolu' 'guvenlik.ps1' } },
+        @{ Ad = (T 'menu.adim.batarya');      Grup = 'saglik';   Blok = { Invoke-Batarya } },
+        @{ Ad = (T 'menu.adim.disk');         Grup = 'saglik';   Blok = { Invoke-Disk } },
+        @{ Ad = (T 'menu.adim.hata_gecmisi'); Grup = 'saglik';   Blok = { Invoke-ModulKomutu 'Invoke-DonanimHataGecmisi' 'saglik_gecmisi.ps1' } },
+        @{ Ad = (T 'menu.adim.aygit');        Grup = 'saglik';   Blok = { Invoke-ModulKomutu 'Invoke-AygitHatalari' 'saglik_gecmisi.ps1' } },
+        @{ Ad = (T 'menu.adim.ag');           Grup = 'saglik';   Blok = { Invoke-Ag } }
+    )
+}
+
+function Get-ParlaklikAdimi {
+    # Etkilesimli modda gorsel kontrol; -OtoTest'te yalnizca BILGI olarak okunur (modul karar verir)
+    return @{ Ad = (T 'menu.adim.parlaklik'); Grup = 'etkilesim'; Blok = { Invoke-ModulKomutu 'Invoke-ParlaklikTesti' 'parlaklik.ps1' } }
+}
+
+# ---------------------------------------------------------------------
+#  HIZLI TUR
+# ---------------------------------------------------------------------
+function Start-HizliTur {
+    $tur = T 'menu.tur_hizli'
+    Start-Tur $tur
+
+    $adimlar = @(Get-OtomatikAdimlar) + @(
+        @{ Ad = (T 'menu.adim.ekran'); Grup = 'etkilesim'; Blok = {
+                Invoke-SayfaTesti -Ad (T 'menu.adim.ekran') -Sayfa 'ekran.html' -Talimat (T 'menu.ekran.talimat')
+            } },
+        (Get-ParlaklikAdimi),
+        @{ Ad = (T 'menu.adim.klavye'); Grup = 'etkilesim'; Blok = {
+                Invoke-SayfaTesti -Ad (T 'menu.adim.klavye') -Sayfa 'klavye_touchpad.html' -Talimat (T 'menu.klavye.talimat')
+            } },
+        @{ Ad = (T 'menu.adim.ses'); Grup = 'etkilesim'; Blok = {
+                Invoke-SayfaTesti -Ad (T 'menu.adim.ses') -Sayfa 'ses.html' -Talimat (T 'menu.ses.talimat')
+            } },
+        @{ Ad = (T 'menu.adim.kamera'); Grup = 'etkilesim'; Blok = {
+                Invoke-SayfaTesti -Ad (T 'menu.adim.kamera') -Sayfa 'kamera_mikrofon.html' -Talimat (T 'menu.kamera.talimat') -Ek {
+                    $k = Read-EH (T 'menu.kamera.uygulama_soru')
+                    if ($k -eq 'E') { try { Open-Sayfa 'microsoft.windows.camera:' } catch { Write-Rozet 'ATLANDI' (T 'menu.kamera.uygulama_yok') } }
+                }
+            } },
+        @{ Ad = (T 'menu.adim.sarj'); Grup = 'etkilesim'; Blok = { Invoke-SarjTesti } },
+        @{ Ad = (T 'menu.adim.fiziksel'); Grup = 'etkilesim'; Blok = {
+                Invoke-SayfaTesti -Ad (T 'menu.adim.fiziksel') -Sayfa (Join-Path $global:TT.Kok 'KONTROL_LISTESI.html') -Talimat (T 'menu.fiziksel.talimat') -Soru (T 'menu.fiziksel.soru')
+            } }
+    )
+
+    Invoke-Adimlar -Adimlar $adimlar -Tur $tur
+    Complete-Tur $tur
+}
+
+# ---------------------------------------------------------------------
 #  STRES TURU
 # ---------------------------------------------------------------------
 function Start-SicaklikKaydi {
+    # CSV dilden bagimsiz bir veri dosyasidir (sutun adlari Write-SicaklikOzeti tarafindan okunur).
     param([string]$Csv)
     Stop-SicaklikKaydi
     $global:TT_Job = Start-Job -ArgumentList $Csv, $PID -ScriptBlock {
@@ -474,9 +545,9 @@ function Write-SicaklikOzeti {
         $gpuler = @($v | ForEach-Object { ConvertTo-Sayi $_.GPU_Yuk_Yuzde } | Where-Object { $null -ne $_ })
         $isilar = @($v | ForEach-Object { ConvertTo-Sayi $_.ACPI_Sicaklik_C } | Where-Object { $null -ne $_ })
         $notlar = @()
-        $m = "Kayıt: $($v.Count) ölçüm"
-        if ($yukler.Count -gt 0) { $m += " · en yüksek CPU yükü %" + (Format-Sayi ($yukler | Measure-Object -Maximum).Maximum) }
-        if ($gpuler.Count -gt 0) { $m += " · en yüksek GPU yükü %" + (Format-Sayi ($gpuler | Measure-Object -Maximum).Maximum) }
+        $m = T 'menu.kayit.olcum' $v.Count
+        if ($yukler.Count -gt 0) { $m += T 'menu.kayit.cpu_yuk' (Format-Sayi ($yukler | Measure-Object -Maximum).Maximum) }
+        if ($gpuler.Count -gt 0) { $m += T 'menu.kayit.gpu_yuk' (Format-Sayi ($gpuler | Measure-Object -Maximum).Maximum) }
 
         # Yuk altindaki islemci hizi (CPU yuku >= 80 olan olcumler)
         $durum = 'BILGI'
@@ -491,28 +562,28 @@ function Write-SicaklikOzeti {
             if ($mhzler.Count -gt 0) { $mhzMetin = ' (~' + (Format-Sayi $mhzler[[int][Math]::Floor($mhzler.Count / 2)]) + ' MHz)' }
             if ($ortanca -lt 80) {
                 $durum = 'DIKKAT'
-                $m += " · yük altında işlemci hızı taban hızın %" + (Format-Sayi $ortanca) + "'ine düştü$mhzMetin"
-                $notlar += 'Uzun yükte işlemci taban hızının belirgin altına indi; ısınma kaynaklı yavaşlama (throttling) olabilir. Fan ve hava kanalları kontrol edilmeli.'
+                $m += T 'menu.kayit.hiz_dustu' (Format-Sayi $ortanca) $mhzMetin
+                $notlar += T 'menu.kayit.not_dustu'
             } else {
                 $durum = 'IYI'
-                $m += " · yük altında işlemci hızı taban hızın %" + (Format-Sayi $ortanca) + "'i$mhzMetin"
-                $notlar += 'Uzun yükte işlemci taban hızının altına düşmedi (100 = taban hız, üstü turbo).'
+                $m += T 'menu.kayit.hiz_iyi' (Format-Sayi $ortanca) $mhzMetin
+                $notlar += T 'menu.kayit.not_iyi'
             }
         } elseif ($yukler.Count -gt 0) {
-            $notlar += 'Yük altında yeterli ölçüm yok; işlemci hızı değerlendirilemedi.'
+            $notlar += T 'menu.kayit.not_yetersiz'
         }
 
         # ACPI sicaklik: bircok laptopta sabit/sahte deger verir -> degismiyorsa gosterme
         if ($isilar.Count -ge 6) {
             $fark = ($isilar | Measure-Object -Maximum).Maximum - ($isilar | Measure-Object -Minimum).Minimum
             if ($fark -lt 0.5) {
-                $notlar += 'Bu cihazın ACPI sıcaklık sensörü sabit değer veriyor (gerçek CPU sıcaklığı değil); dikkate alınmadı. Sıcaklık için OCCT/HWiNFO değerleri esas alınır.'
+                $notlar += T 'menu.kayit.acpi_sabit'
             } else {
-                $notlar += 'ACPI bölge sıcaklığı en yüksek ' + (Format-Sayi ($isilar | Measure-Object -Maximum).Maximum 1) + ' °C (yaklaşık; çoğu cihazda CPU çekirdek sıcaklığından düşüktür).'
+                $notlar += T 'menu.kayit.acpi_max' (Format-Sayi ($isilar | Measure-Object -Maximum).Maximum 1)
             }
         }
-        $notlar += 'Ayrıntı: sicaklik_log.csv'
-        Add-Sonuc -Adim 'Yük kaydı' -Durum $durum -Deger $m -Not ($notlar -join ' ')
+        $notlar += T 'menu.kayit.ayrinti'
+        Add-Sonuc -Adim (T 'menu.kayit.adim') -Durum $durum -Deger $m -Not ($notlar -join ' ')
     } catch { }
 }
 
@@ -532,27 +603,25 @@ function Close-StresAraclari {
 }
 
 function Start-StresTuru {
-    $tur = 'Stres Turu'
-    $global:TT.AktifTur = $tur
-    Reset-TurSonuclari $tur
-    try { $null = Initialize-RaporDizini } catch { Write-Rozet 'ATLANDI' ('Rapor klasörü oluşturulamadı – ' + (Get-KisaHata $_)) }
+    $tur = T 'menu.tur_stres'
+    Start-Tur $tur
     $csv = $null
     if ($global:TT.RaporDizini) { $csv = Join-Path $global:TT.RaporDizini 'sicaklik_log.csv' }
 
     $adimlar = @(
-        @{ Ad = 'Sıcaklık İzleme (HWiNFO)'; Blok = {
+        @{ Ad = (T 'menu.adim.sicaklik'); Grup = 'yuk'; Blok = {
                 $ac = Get-AdaptorDurumu
-                if ($ac -eq $false) { Write-Rozet 'DIKKAT' 'Adaptör takılı değil; yük testleri için şarj adaptörünü takmak önerilir.' }
+                if ($ac -eq $false) { Write-Rozet 'DIKKAT' (T 'menu.hw.adaptor_yok') }
                 if ($csv) {
                     try {
                         Start-SicaklikKaydi -Csv $csv
-                        Add-Ek 'Sıcaklık / yük kaydı (5 sn aralıklı)' 'sicaklik_log.csv'
-                        Write-Rozet 'BILGI' 'Arka planda CPU yükü / sıcaklık kaydı başladı (sicaklik_log.csv).'
-                    } catch { Write-Rozet 'ATLANDI' ('Sıcaklık kaydı başlatılamadı – ' + (Get-KisaHata $_)) }
+                        Add-Ek (T 'menu.kayit.ek_ad') 'sicaklik_log.csv'
+                        Write-Rozet 'BILGI' (T 'menu.kayit.basladi')
+                    } catch { Write-Rozet 'ATLANDI' (T 'menu.kayit.baslatilamadi' (Get-KisaHata $_)) }
                 }
                 $global:TT.HwinfoVar = $false
                 $occtVar = ((Get-AracBilgi 'OCCT').Durum -eq 'hazir')
-                $yedekNot = $(if ($occtVar) { 'Sıcaklıkları yük testi adımında OCCT''nin kendi izleme panelinden okuyacaksın.' } else { 'Bu turda sıcaklıklar arka plandaki kayıtla sınırlı kalacak.' })
+                $yedekNot = $(if ($occtVar) { T 'menu.hw.yedek_occt' } else { T 'menu.hw.yedek_kayit' })
 
                 $b = Get-AracAdim 'HWiNFO' 'HWiNFO'
                 if (-not $b) { Write-Not $yedekNot; return }
@@ -564,114 +633,97 @@ function Start-StresTuru {
                     return
                 }
                 Write-Host ''
-                Write-Talimat @(
-                    'Küçük bir HWiNFO penceresi çıkarsa "Sensors-only" kutusunu işaretle ve "Start"a bas.',
-                    'Ardından sıcaklık tablosu (sensör penceresi) açılır; bu birkaç saniye sürebilir.',
-                    'Sensör tablosu, satır satır sıcaklık / voltaj / fan değerlerinin aktığı büyük penceredir; değerler her saniye güncellenir.',
-                    'Tablo açıldıktan SONRA buraya dönüp Enter''a bas. Tablo tur boyunca açık kalsın.')
-                $s = Wait-AracEnter 'Sensör tablosu açıldıysa Enter''a bas...' -Adlar $b.Adlar -AracAd 'HWiNFO' -ErkenSn 0
+                Write-Talimat (T 'menu.hw.talimat')
+                $s = Wait-AracEnter (T 'menu.hw.enter') -Adlar $b.Adlar -AracAd 'HWiNFO' -ErkenSn 0
                 Start-Sleep -Seconds 2
                 if (-not $s.Kapandi -and (Test-AracCalisiyor -Adlar $b.Adlar)) {
                     $global:TT.HwinfoVar = $true
-                    Add-Sonuc -Adim 'HWiNFO' -Durum 'BILGI' -Deger 'HWiNFO sensör izleme açıldı'
+                    Add-Sonuc -Adim 'HWiNFO' -Durum 'BILGI' -Deger (T 'menu.hw.acildi')
                 } else {
                     $global:TT.HwinfoVar = $false
-                    Write-Rozet 'BILGI' 'HWiNFO açık değil (bazı ekran kartı sürücüleriyle kapanabiliyor). Sorun değil.'
+                    Write-Rozet 'BILGI' (T 'menu.hw.acik_degil')
                     Write-Not $yedekNot
                     if ($occtVar) {
-                        Add-Sonuc -Adim 'HWiNFO' -Durum 'BILGI' -Deger 'HWiNFO açılmadı; sıcaklıklar OCCT izleme panelinden okunacak'
+                        Add-Sonuc -Adim 'HWiNFO' -Durum 'BILGI' -Deger (T 'menu.hw.acilmadi_occt')
                     } else {
-                        Add-Sonuc -Adim 'HWiNFO' -Durum 'BILGI' -Deger 'HWiNFO açılmadı; sıcaklık izleme arka plandaki kayıtla sınırlı'
+                        Add-Sonuc -Adim 'HWiNFO' -Durum 'BILGI' -Deger (T 'menu.hw.acilmadi_kayit')
                     }
                 }
             } },
-        @{ Ad = 'Disk Hızı (CrystalDiskMark)'; Blok = {
-                $b = Get-AracAdim 'CrystalDiskMark' 'Disk hızı'
+        @{ Ad = (T 'menu.adim.disk_hizi'); Grup = 'yuk'; Blok = {
+                $adim = T 'menu.dh.adim'
+                $b = Get-AracAdim 'CrystalDiskMark' $adim
                 if (-not $b) { return }
                 $null = Start-Arac -Yol $b.Yol -Adlar $b.Adlar
                 Write-Host ''
-                Write-Talimat @(
-                    'Üst soldaki sayıyı 1, boyutu 1GiB yap; sağ üstteki listeden Windows diskini (C:) seç.',
-                    'Sol üstteki "All" düğmesine bas ve tüm testlerin bitmesini bekle.',
-                    'Test bitince 4 satırın hepsi dolar ve sol üstteki düğme tekrar ''All'' yazar (test sürerken ''Stop'' yazar).',
-                    'İlk satırdaki (SEQ1M Q8T1) Read ve Write değerlerini gir.',
-                    'Test bitince (düğme tekrar ''All'' yazınca) buraya dönüp Enter''a bas; değerleri sonra soracağım.')
-                $s = Wait-AracEnter 'Test bitince Enter''a bas...' -Adlar $b.Adlar -AracAd 'CrystalDiskMark' -ErkenSn 20
+                Write-Talimat (T 'menu.dh.talimat')
+                $s = Wait-AracEnter (T 'menu.test_bitince_enter') -Adlar $b.Adlar -AracAd 'CrystalDiskMark' -ErkenSn 20
                 if ($s.Erken) {
-                    Add-Sonuc -Adim 'Disk hızı' -Durum 'ATLANDI' -Deger 'Disk hızı – CrystalDiskMark beklenmedik şekilde kapandı'
+                    Add-Sonuc -Adim $adim -Durum 'ATLANDI' -Deger (T 'menu.dh.erken')
                     return
                 }
-                if ($s.Kapandi) { Write-Not 'CrystalDiskMark kapandı; değerleri not ettiysen girebilirsin, etmediysen boş geçebilirsin.' }
-                Write-Not 'İlk satırdaki (SEQ1M Q8T1) Read ve Write değerlerini gir.'
-                $oku = Read-Sayi 'SEQ1M Q8T1 okuma / Read (MB/s)'
-                $yaz = Read-Sayi 'SEQ1M Q8T1 yazma / Write (MB/s)'
-                $ref = 'Kaba referans: NVMe SSD genelde 1500 MB/s üzeri · SATA SSD ~500 MB/s · HDD ~100 MB/s'
+                if ($s.Kapandi) { Write-Not (T 'menu.dh.kapandi') }
+                Write-Not (T 'menu.dh.gir')
+                $oku = Read-Sayi (T 'menu.dh.okuma_soru')
+                $yaz = Read-Sayi (T 'menu.dh.yazma_soru')
+                $ref = T 'menu.dh.referans'
                 if ($null -eq $oku -and $null -eq $yaz) {
-                    Add-Sonuc -Adim 'Disk hızı' -Durum 'BILGI' -Deger 'Disk hızı değeri girilmedi' -Not $ref
+                    Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger (T 'menu.dh.girilmedi') -Not $ref
                 } else {
                     $o = $(if ($null -ne $oku) { (Format-Sayi $oku 0) + ' MB/s' } else { '?' })
                     $y = $(if ($null -ne $yaz) { (Format-Sayi $yaz 0) + ' MB/s' } else { '?' })
-                    Add-Sonuc -Adim 'Disk hızı' -Durum 'BILGI' -Deger "SEQ1M Q8T1 okuma $o · yazma $y" -Not $ref
+                    Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger (T 'menu.dh.sonuc' $o $y) -Not $ref
                 }
             } },
-        @{ Ad = 'RAM Testi (TestMem5)'; Blok = {
-                $b = Get-AracAdim 'TestMem5' 'RAM testi'
+        @{ Ad = (T 'menu.adim.ram'); Grup = 'yuk'; Blok = {
+                $adim = T 'menu.ram.adim'
+                $b = Get-AracAdim 'TestMem5' $adim
                 if (-not $b) { return }
                 $null = Start-Arac -Yol $b.Yol -Adlar $b.Adlar
                 Write-Host ''
-                Write-Talimat @(
-                    'Diğer programları (özellikle tarayıcıyı) kapat; HWiNFO açık kalabilir.',
-                    'TestMem5 varsayılan ayarlarla kendiliğinden başlar; başlamazsa "Start" düğmesine bas.',
-                    'Test sürerken pencerede test numarası ilerler ve zaman sayacı artar; "Errors" (hata) sayacını izle.',
-                    'Test bittiğinde zaman sayacı durur ve testin tamamlandığı bildirilir. Bu, cihaza göre uzun sürebilir; daha önce bitirmek istersen pencereyi kapatabilirsin.',
-                    'Hata sayısını not et, TestMem5 penceresini kapat, sonra buraya dönüp Enter''a bas.')
-                $s = Wait-AracEnter 'Test bitince Enter''a bas...' -Adlar $b.Adlar -AracAd 'TestMem5' -ErkenSn 30
+                Write-Talimat (T 'menu.ram.talimat')
+                $s = Wait-AracEnter (T 'menu.test_bitince_enter') -Adlar $b.Adlar -AracAd 'TestMem5' -ErkenSn 30
                 if ($s.Erken) {
-                    Add-Sonuc -Adim 'RAM testi' -Durum 'ATLANDI' -Deger 'RAM testi – TestMem5 beklenmedik şekilde kapandı'
+                    Add-Sonuc -Adim $adim -Durum 'ATLANDI' -Deger (T 'menu.ram.erken')
                     return
                 }
-                $c = Read-EH 'Hata sayısı 0 mı?'
+                $c = Read-EH (T 'menu.ram.soru')
                 switch ($c) {
-                    'E' { Add-Sonuc -Adim 'RAM testi' -Durum 'IYI' -Deger 'RAM testinde hata görülmedi (TestMem5)' }
+                    'E' { Add-Sonuc -Adim $adim -Durum 'IYI' -Deger (T 'menu.ram.iyi') }
                     'H' {
-                        $n = Read-Metin 'Hata sayısı / not'
-                        Add-Sonuc -Adim 'RAM testi' -Durum 'UYARI' -Deger 'RAM testinde hata görüldü (TestMem5)' -Not $n
+                        $n = Read-Metin (T 'menu.ram.not_soru')
+                        Add-Sonuc -Adim $adim -Durum 'UYARI' -Deger (T 'menu.ram.hata') -Not $n
                     }
-                    default { Add-Sonuc -Adim 'RAM testi' -Durum 'ATLANDI' -Deger 'RAM testi – kullanıcı tarafından atlandı' }
+                    default { Add-Sonuc -Adim $adim -Durum 'ATLANDI' -Deger (T 'menu.ram.atlandi') }
                 }
             } },
-        @{ Ad = 'HDD Yüzey Taraması (Victoria)'; Blok = {
+        @{ Ad = (T 'menu.adim.hdd'); Grup = 'yuk'; Blok = {
+                $adim = T 'menu.hdd.adim'
                 if (-not (Test-HddVar)) {
-                    Add-Sonuc -Adim 'HDD yüzey taraması' -Durum 'BILGI' -Deger 'Dahili HDD yok, atlandı (yalnızca SSD / eMMC algılandı)'
+                    Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger (T 'menu.hdd.yok')
                     return
                 }
-                $b = Get-AracAdim 'Victoria' 'HDD yüzey taraması'
+                $b = Get-AracAdim 'Victoria' $adim
                 if (-not $b) { return }
                 $null = Start-Arac -Yol $b.Yol -Adlar $b.Adlar
                 Write-Host ''
-                Write-Talimat @(
-                    'Sağ üstteki listeden dahili HDD''yi seç.',
-                    '"Tests" sekmesine geç, "Scan" (okuma) ile taramayı başlat; birkaç dakika çalıştır.',
-                    'Kırmızı / mavi (çok yavaş veya okunamayan) blok sayılarını izle, sonra "Stop" ile durdur.',
-                    'Tarama sürerken düğme "Stop" yazar; durdurduğunda tekrar "Scan" yazar — bu, taramanın durduğunu gösterir.',
-                    'Yazma/silme (Write, Erase, Refresh) seçeneklerini KULLANMA.',
-                    'Tarama durduktan sonra buraya dönüp Enter''a bas.')
-                $s = Wait-AracEnter 'Taramayı durdurunca Enter''a bas...' -Adlar $b.Adlar -AracAd 'Victoria' -ErkenSn 20
+                Write-Talimat (T 'menu.hdd.talimat')
+                $s = Wait-AracEnter (T 'menu.hdd.enter') -Adlar $b.Adlar -AracAd 'Victoria' -ErkenSn 20
                 if ($s.Erken) {
-                    Add-Sonuc -Adim 'HDD yüzey taraması' -Durum 'ATLANDI' -Deger 'HDD taraması – Victoria beklenmedik şekilde kapandı'
+                    Add-Sonuc -Adim $adim -Durum 'ATLANDI' -Deger (T 'menu.hdd.erken')
                     return
                 }
-                $c = Read-EH 'Kırmızı veya mavi blok görüldü mü?'
+                $c = Read-EH (T 'menu.hdd.soru')
                 switch ($c) {
-                    'H' { Add-Sonuc -Adim 'HDD yüzey taraması' -Durum 'IYI' -Deger 'Taranan bölümde kırmızı/mavi blok görülmedi' }
+                    'H' { Add-Sonuc -Adim $adim -Durum 'IYI' -Deger (T 'menu.hdd.iyi') }
                     'E' {
-                        $n = Read-Metin 'Kaç blok / not'
-                        Add-Sonuc -Adim 'HDD yüzey taraması' -Durum 'UYARI' -Deger 'Taranan bölümde kırmızı/mavi blok görüldü' -Not $n
+                        $n = Read-Metin (T 'menu.hdd.not_soru')
+                        Add-Sonuc -Adim $adim -Durum 'UYARI' -Deger (T 'menu.hdd.hata') -Not $n
                     }
-                    default { Add-Sonuc -Adim 'HDD yüzey taraması' -Durum 'ATLANDI' -Deger 'HDD taraması – kullanıcı tarafından atlandı' }
+                    default { Add-Sonuc -Adim $adim -Durum 'ATLANDI' -Deger (T 'menu.hdd.atlandi') }
                 }
             } },
-        @{ Ad = 'CPU + GPU Yük Testi (OCCT + FurMark)'; Blok = {
+        @{ Ad = (T 'menu.adim.yuk'); Grup = 'yuk'; Blok = {
                 $occt = Get-AracBilgi 'OCCT'
                 $fm = Get-AracBilgi 'FurMark'
                 $tal = @()
@@ -687,124 +739,130 @@ function Start-StresTuru {
                         $null = Start-Arac -Yol $b.Yol -Adlar $b.Adlar
                         $adlar += $b.Adlar
                         $calisan += $b.Ad
-                        if ($b.Anahtar -eq 'OCCT') { $tal += 'OCCT: "CPU" testini seç ve başlat (Start / oynat düğmesi). Test sürerken düğme durdurma (Stop) düğmesine dönüşür.' }
-                        else { $tal += 'FurMark: pencereli modda (tam ekran kapalı) bir stres testi başlat; dönen halkalı görüntü penceresi açılır.' }
+                        if ($b.Anahtar -eq 'OCCT') { $tal += T 'menu.yuk.occt' }
+                        else { $tal += T 'menu.yuk.furmark' }
                     } catch {
                         Write-Rozet 'ATLANDI' ("$($b.Ad) – " + (Get-KisaHata $_))
                     }
                 }
                 if ($calisan.Count -eq 0) {
                     if ($uyumsuz -eq 2) {
-                        Add-Sonuc -Adim 'Yük testi' -Durum 'BILGI' -Deger 'Yük testi araçları bu cihazda çalışmıyor; adım atlandı'
+                        Add-Sonuc -Adim (T 'menu.yuk.adim') -Durum 'BILGI' -Deger (T 'menu.yuk.calismiyor')
                         return
                     }
-                    throw 'yük testi araçları başlatılamadı'
+                    throw (T 'menu.yuk.baslatilamadi')
                 }
                 if ($calisan.Count -ge 2) {
-                    $tal = @('İki test AYNI ANDA çalışacak: önce OCCT''yi başlat, hemen ardından FurMark''ı başlat (birini bitirmeyi bekleme).') + $tal
+                    $tal = @(T 'menu.yuk.ikisi') + $tal
                 }
                 if ($global:TT.HwinfoVar -eq $true) {
-                    $tal += 'Birlikte yaklaşık 5 dakika çalıştır; HWiNFO''da CPU ve GPU "Maximum" sıcaklıklarını izle.'
+                    $tal += T 'menu.yuk.izle_hwinfo'
                 } elseif ($calisan -contains 'OCCT') {
-                    $tal += 'Birlikte yaklaşık 5 dakika çalıştır; CPU ve GPU en yüksek sıcaklıklarını OCCT''nin sağdaki izleme (Monitoring) panelinden izle.'
+                    $tal += T 'menu.yuk.izle_occt'
                 } else {
-                    $tal += 'Yaklaşık 5 dakika çalıştır; sıcaklık değeri görebildiğin bir yer varsa en yüksek değeri not et.'
+                    $tal += T 'menu.yuk.izle_yok'
                 }
-                $tal += 'Fan sesi, ani performans düşüşü (throttling), donma, kapanma veya mavi ekran olup olmadığını gözle.'
-                $tal += 'Süre dolunca testleri durdur: OCCT''de Stop düğmesine bas (düğme tekrar başlat simgesine döner), FurMark''ın görüntü penceresini kapat.'
-                $tal += 'Testler durduktan sonra buraya dönüp Enter''a bas.'
+                $tal += T 'menu.yuk.gozle'
+                $tal += T 'menu.yuk.durdur'
+                $tal += T 'menu.yuk.don'
                 Write-Host ''
                 Write-Talimat $tal
-                $s = Wait-AracEnter 'Testi durdurunca Enter''a bas...' -Adlar $adlar -AracAd ($calisan -join ' ve ') -ErkenSn 0
-                if ($s.Kapandi) { Write-Not 'Araçlar senin dışında kapandıysa, aşağıdaki "donma, çökme veya kapanma" sorusuna "E" diyebilirsin.' }
+                $s = Wait-AracEnter (T 'menu.yuk.enter') -Adlar $adlar -AracAd ($calisan -join (T 'menu.yuk.ve')) -ErkenSn 0
+                if ($s.Kapandi) { Write-Not (T 'menu.yuk.kapandi_not') }
 
-                $cpu = Read-Sayi 'En yüksek CPU sıcaklığı (°C)'
-                $gpu = Read-Sayi 'En yüksek GPU sıcaklığı (°C)'
-                $c = Read-EH 'Test sırasında donma, çökme veya kapanma oldu mu?'
+                $cpu = Read-Sayi (T 'menu.yuk.cpu_soru')
+                $gpu = Read-Sayi (T 'menu.yuk.gpu_soru')
+                $c = Read-EH (T 'menu.yuk.kararlilik_soru')
+                $kAdim = T 'menu.yuk.kararlilik'
                 if ($c -eq 'E') {
-                    $n = Read-Metin 'Ne oldu?'
-                    Add-Sonuc -Adim 'Yük testi kararlılık' -Durum 'UYARI' -Deger 'Yük testinde donma/çökme/kapanma bildirildi' -Not $n
+                    $n = Read-Metin (T 'menu.yuk.ne_oldu')
+                    Add-Sonuc -Adim $kAdim -Durum 'UYARI' -Deger (T 'menu.yuk.kararsiz') -Not $n
                 } elseif ($c -eq 'H') {
-                    Add-Sonuc -Adim 'Yük testi kararlılık' -Durum 'IYI' -Deger 'Yük testinde donma/çökme görülmedi'
+                    Add-Sonuc -Adim $kAdim -Durum 'IYI' -Deger (T 'menu.yuk.kararli')
                 } else {
-                    Add-Sonuc -Adim 'Yük testi kararlılık' -Durum 'ATLANDI' -Deger 'Kararlılık sorusu atlandı'
+                    Add-Sonuc -Adim $kAdim -Durum 'ATLANDI' -Deger (T 'menu.yuk.kararlilik_atlandi')
                 }
                 if ($null -ne $cpu) {
                     $d = 'IYI'; $e = '90 °C'
                     if ($cpu -ge 98) { $d = 'UYARI'; $e = '98 °C' } elseif ($cpu -ge 90) { $d = 'DIKKAT'; $e = '90 °C' }
-                    Add-Sonuc -Adim 'CPU sıcaklığı' -Durum $d -Deger "Yük altında en yüksek CPU sıcaklığı $(Format-Sayi $cpu 0) °C (eşik: $e)"
-                } else { Add-Sonuc -Adim 'CPU sıcaklığı' -Durum 'BILGI' -Deger 'CPU sıcaklığı girilmedi' }
+                    Add-Sonuc -Adim (T 'menu.yuk.cpu_adim') -Durum $d -Deger (T 'menu.yuk.cpu_sonuc' (Format-Sayi $cpu 0) $e)
+                } else { Add-Sonuc -Adim (T 'menu.yuk.cpu_adim') -Durum 'BILGI' -Deger (T 'menu.yuk.cpu_girilmedi') }
                 if ($null -ne $gpu) {
                     $d = 'IYI'; $e = '87 °C'
                     if ($gpu -ge 95) { $d = 'UYARI'; $e = '95 °C' } elseif ($gpu -ge 87) { $d = 'DIKKAT'; $e = '87 °C' }
-                    Add-Sonuc -Adim 'GPU sıcaklığı' -Durum $d -Deger "Yük altında en yüksek GPU sıcaklığı $(Format-Sayi $gpu 0) °C (eşik: $e)"
-                } else { Add-Sonuc -Adim 'GPU sıcaklığı' -Durum 'BILGI' -Deger 'GPU sıcaklığı girilmedi' }
+                    Add-Sonuc -Adim (T 'menu.yuk.gpu_adim') -Durum $d -Deger (T 'menu.yuk.gpu_sonuc' (Format-Sayi $gpu 0) $e)
+                } else { Add-Sonuc -Adim (T 'menu.yuk.gpu_adim') -Durum 'BILGI' -Deger (T 'menu.yuk.gpu_girilmedi') }
 
                 if (Test-AracCalisiyor -Adlar $adlar) {
-                    $k = Read-EH 'OCCT ve FurMark pencerelerini kapatayım mı?'
-                    if ($k -eq 'E') { Close-StresAraclari; Write-Rozet 'BILGI' 'Yük testi araçları kapatıldı.' }
-                    else { Write-Not 'OCCT ve FurMark''ı elle kapatmayı unutma.' }
+                    $k = Read-EH (T 'menu.yuk.kapat_soru')
+                    if ($k -eq 'E') { Close-StresAraclari; Write-Rozet 'BILGI' (T 'menu.yuk.kapatildi') }
+                    else { Write-Not (T 'menu.yuk.elle_kapat') }
                 }
             } }
     )
 
     try {
-        $toplam = $adimlar.Count
-        for ($i = 0; $i -lt $toplam; $i++) {
-            $a = $adimlar[$i]
-            Write-AdimBaslik -No ($i + 1) -Toplam $toplam -Ad $a.Ad -Tur $tur
-            Invoke-GuvenliAdim -Ad $a.Ad -Blok $a.Blok
-        }
+        Invoke-Adimlar -Adimlar $adimlar -Tur $tur
     } finally {
         Stop-SicaklikKaydi
     }
-    if ($csv) { Write-SicaklikOzeti -Csv $csv }
-    if ($global:TT.HwinfoVar -eq $true) { Write-Not 'HWiNFO penceresini artık kapatabilirsin.' }
-    Write-Ozet $tur
-    $null = Write-RaporKaydi
+    if ($csv) {
+        # Kayit ozeti de yuk testleri bolumune yazilir
+        $global:TT.AktifGrup = 'yuk'
+        try { Write-SicaklikOzeti -Csv $csv } finally { $global:TT.AktifGrup = '' }
+    }
+    if ($global:TT.HwinfoVar -eq $true) { Write-Not (T 'menu.hw.kapatabilirsin') }
+    Complete-Tur $tur
 }
 
 # ---------------------------------------------------------------------
 #  MARKA DONANIM TESTI (istege bagli)
-#  Ayni oturumun rapor klasorunu kullanir; sonuc ayni RAPOR'a yazilir.
+#  Ayni oturumun rapor klasorunu kullanir; sonuc ayni rapora yazilir.
 # ---------------------------------------------------------------------
 function Start-MarkaTuru {
-    $tur = 'Marka Donanım Testi'
-    $global:TT.AktifTur = $tur
-    Reset-TurSonuclari $tur
-    try { $null = Initialize-RaporDizini } catch { Write-Rozet 'ATLANDI' ('Rapor klasörü oluşturulamadı – ' + (Get-KisaHata $_)) }
+    $tur = T 'menu.tur_marka'
+    Start-Tur $tur
     $adimlar = @(
-        @{ Ad = 'Marka Donanım Testi'; Grup = 'Marka testi'; Blok = { Invoke-ModulKomutu 'Invoke-MarkaTesti' 'marka_testi.ps1' } }
+        @{ Ad = (T 'menu.adim.marka'); Grup = 'marka'; Blok = { Invoke-ModulKomutu 'Invoke-MarkaTesti' 'marka_testi.ps1' } }
     )
     # Yeniden baslatmadan once marka_testi.ps1 raporu kendisi kaydeder (Write-RaporKaydi);
-    # AktifGrup o anda da 'Marka testi' oldugu icin satir dogru bolume yazilir.
+    # AktifGrup o anda da 'marka' oldugu icin satir dogru bolume yazilir.
     Invoke-Adimlar -Adimlar $adimlar -Tur $tur
-    Write-Ozet $tur
-    $null = Write-RaporKaydi
+    Complete-Tur $tur
 }
 
 # ---------------------------------------------------------------------
 #  OTOMATIK TEST (-OtoTest)
+#  Hizli Tur'un otomatik adimlari (ayni sira). Etkilesimli sayfa testleri, sarj testi ve
+#  marka testi otomatik modda yapilmaz; parlaklik yalnizca BILGI olarak okunur.
 # ---------------------------------------------------------------------
 function Start-OtoTest {
-    $tur = 'Otomatik Test'
-    $global:TT.AktifTur = $tur
-    try { $null = Initialize-RaporDizini } catch { Write-Rozet 'ATLANDI' ('Rapor klasörü oluşturulamadı – ' + (Get-KisaHata $_)) }
-    # Hizli Tur'un otomatik adimlari (ayni sira). Etkilesimli sayfa testleri, sarj testi ve marka
-    # testi otomatik modda yapilmaz; parlaklik yalnizca BILGI olarak okunur.
-    $adimlar = @(
-        @{ Ad = 'Sistem Bilgisi'; Grup = 'Cihaz bilgisi'; Blok = { Invoke-SistemBilgisi } },
-        @{ Ad = 'Güvenlik'; Grup = 'Güvenlik'; Blok = { Invoke-ModulKomutu 'Invoke-GuvenlikKontrolu' 'guvenlik.ps1' } },
-        @{ Ad = 'Batarya'; Grup = 'Donanım sağlığı'; Blok = { Invoke-Batarya } },
-        @{ Ad = 'Disk Sağlığı'; Grup = 'Donanım sağlığı'; Blok = { Invoke-Disk } },
-        @{ Ad = 'Donanım Hata Geçmişi'; Grup = 'Donanım sağlığı'; Blok = { Invoke-ModulKomutu 'Invoke-DonanimHataGecmisi' 'saglik_gecmisi.ps1' } },
-        @{ Ad = 'Aygıt Yöneticisi'; Grup = 'Donanım sağlığı'; Blok = { Invoke-ModulKomutu 'Invoke-AygitHatalari' 'saglik_gecmisi.ps1' } },
-        @{ Ad = 'Wi-Fi ve Bluetooth'; Grup = 'Donanım sağlığı'; Blok = { Invoke-Ag } },
-        @{ Ad = 'Ekran Parlaklığı'; Grup = 'Etkileşimli testler'; Blok = { Invoke-ModulKomutu 'Invoke-ParlaklikTesti' 'parlaklik.ps1' } }
-    )
+    $tur = T 'menu.tur_oto'
+    Start-Tur $tur
+    $adimlar = @(Get-OtomatikAdimlar) + @(Get-ParlaklikAdimi)
     Invoke-Adimlar -Adimlar $adimlar -Tur $tur
-    Write-Ozet $tur
-    $null = Write-RaporKaydi
+    Complete-Tur $tur
+}
+
+# ---------------------------------------------------------------------
+#  ARAC INDIRICI (yalnizca kullanici menuden secerse)
+# ---------------------------------------------------------------------
+function Invoke-AracIndirici {
+    $betik = Join-Path $SistemDizini 'araclari_indir.ps1'
+    if (-not (Test-Path -LiteralPath $betik)) {
+        Write-Rozet 'ATLANDI' (T 'menu.indir_yok')
+        return
+    }
+    try {
+        & $betik -Dil $Dil -Kok $KokDizin | Out-Host
+    } catch [System.Management.Automation.PipelineStoppedException] {
+        throw
+    } catch {
+        Write-Rozet 'ATLANDI' (T 'menu.indir_hata' (Get-KisaHata $_))
+    } finally {
+        # Yeni indirilen araclarin bulunabilmesi icin dosya onbellegini temizle
+        $global:TT_DosyaOnbellek = @{}
+    }
 }
 
 # ---------------------------------------------------------------------
@@ -816,17 +874,18 @@ function Show-Menu {
     $kim = $global:TT.UreticiModel
     if (-not $kim) { try { $k = Get-CihazKimligi; $kim = "$($k.Uretici) $($k.Model)"; $global:TT.UreticiModel = $kim } catch { } }
     if ($kim) {
-        Write-Renkli '   Cihaz: ' 'DarkGray' -AyniSatir
+        Write-Renkli (T 'menu.cihaz') 'DarkGray' -AyniSatir
         Write-Renkli $kim 'White'
     }
     Write-Uyumluluk
     Write-Host ''
     $ogeler = @(
-        @{ N = '1'; Ad = 'Hızlı Tur';      Ac = 'sistem, güvenlik, donanım sağlığı + ekran, klavye, ses, kamera, şarj, fiziksel'; R = 'Green' },
-        @{ N = '2'; Ad = 'Stres Turu';     Ac = 'disk hızı, RAM testi, HDD taraması, CPU + GPU yük testi'; R = 'Yellow' },
-        @{ N = '3'; Ad = 'Marka Donanım Testi (isteğe bağlı)'; Ac = 'üreticinin kendi donanım testi; yeniden başlatma yalnızca onayla'; R = 'Magenta' },
-        @{ N = '4'; Ad = 'Raporu Göster';  Ac = 'son oluşturulan RAPOR.html dosyasını açar'; R = 'Cyan' },
-        @{ N = '5'; Ad = 'Çıkış';          Ac = ''; R = 'Gray' }
+        @{ N = '1'; Ad = (T 'menu.tur_hizli');  Ac = (T 'menu.m1_ac'); R = 'Green' },
+        @{ N = '2'; Ad = (T 'menu.tur_stres');  Ac = (T 'menu.m2_ac'); R = 'Yellow' },
+        @{ N = '3'; Ad = (T 'menu.m3_ad');      Ac = (T 'menu.m3_ac'); R = 'Magenta' },
+        @{ N = '4'; Ad = (T 'menu.m4_ad');      Ac = (T 'menu.m4_ac'); R = 'Cyan' },
+        @{ N = '5'; Ad = (T 'menu.m5_ad');      Ac = (T 'menu.m5_ac'); R = 'DarkYellow' },
+        @{ N = '6'; Ad = (T 'menu.m6_ad');      Ac = '';               R = 'Gray' }
     )
     $dar = ((Get-KonsolGenislik) -lt 80)
     foreach ($o in $ogeler) {
@@ -848,35 +907,37 @@ try {
             Write-Uyumluluk
             Start-OtoTest
         } catch {
-            Write-Rozet 'ATLANDI' ('Beklenmeyen durum – ' + (Get-KisaHata $_))
+            Write-Rozet 'ATLANDI' (T 'menu.beklenmeyen' (Get-KisaHata $_))
         }
         exit 0
     }
 
     $devam = $true
+    $anaMenuEnter = T 'menu.ana_menu_enter'
     while ($devam) {
         try {
             Show-Menu
-            Write-Renkli '  Seçimin (1-5): ' 'White' -AyniSatir
+            Write-Renkli (T 'menu.secim') 'White' -AyniSatir
             $secim = Read-Guvenli
             if ($null -eq $secim) { break }
             switch ($secim.Trim()) {
-                '1' { try { Clear-Host } catch { }; Write-Banner; Start-HizliTur; Wait-Enter 'Ana menüye dönmek için Enter''a bas...' }
-                '2' { try { Clear-Host } catch { }; Write-Banner; Start-StresTuru; Wait-Enter 'Ana menüye dönmek için Enter''a bas...' }
-                '3' { try { Clear-Host } catch { }; Write-Banner; Start-MarkaTuru; Wait-Enter 'Ana menüye dönmek için Enter''a bas...' }
-                '4' { Open-SonRapor; Wait-Enter 'Ana menüye dönmek için Enter''a bas...' }
-                '5' { $devam = $false }
+                '1' { try { Clear-Host } catch { }; Write-Banner; Start-HizliTur; Wait-Enter $anaMenuEnter }
+                '2' { try { Clear-Host } catch { }; Write-Banner; Start-StresTuru; Wait-Enter $anaMenuEnter }
+                '3' { try { Clear-Host } catch { }; Write-Banner; Start-MarkaTuru; Wait-Enter $anaMenuEnter }
+                '4' { Open-SonRapor; Wait-Enter $anaMenuEnter }
+                '5' { try { Clear-Host } catch { }; Write-Banner; Invoke-AracIndirici; Wait-Enter $anaMenuEnter }
+                '6' { $devam = $false }
                 default { }
             }
         } catch [System.Management.Automation.PipelineStoppedException] {
             throw
         } catch {
-            Write-Rozet 'ATLANDI' ('Beklenmeyen durum – ' + (Get-KisaHata $_))
-            Wait-Enter 'Ana menüye dönmek için Enter''a bas...'
+            Write-Rozet 'ATLANDI' (T 'menu.beklenmeyen' (Get-KisaHata $_))
+            Wait-Enter $anaMenuEnter
         }
     }
     Write-Host ''
-    Write-Renkli '  Görüşmek üzere! Raporlar: raporlar\ klasöründe.' 'Cyan'
+    Write-Renkli ('  ' + (T 'menu.gorusmek')) 'Cyan'
     Write-Host ''
 } finally {
     # Ctrl+C dahil her cikista: arka plan kaydini ve kisa omurlu yardimci surecleri kapat

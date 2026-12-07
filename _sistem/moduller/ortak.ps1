@@ -1,7 +1,8 @@
 ﻿# =====================================================================
 #  ortak.ps1  -  Ortak yardimci fonksiyonlar
-#  (renkli cikti, basliklar, durum rozetleri, arac bulma, guvenli calistirma,
-#   zaman asimli harici komut, konsol uyumlulugu, E/H sorulari, sonuc biriktirici)
+#  (dil/metin tablolari, renkli cikti, basliklar, durum rozetleri, arac bulma,
+#   guvenli calistirma, zaman asimli harici komut, konsol uyumlulugu, E/H sorulari,
+#   sonuc biriktirici)
 #  Windows PowerShell 5.1 uyumlu. UTF-8 BOM ile kaydedilmelidir.
 # =====================================================================
 
@@ -43,32 +44,105 @@ function Initialize-TT {
         Baslangic      = (Get-Date)
     }
 
+    # Rozet metinleri dile gore (Initialize-Dil once cagrilmalidir; cagrilmadiysa T Turkceye duser).
     $global:TT_Rozet = @{
-        IYI     = @{ Metin = 'İYİ';     Renk = 'Green'    ; Sira = 3 }
-        DIKKAT  = @{ Metin = 'DİKKAT';  Renk = 'Yellow'   ; Sira = 2 }
-        UYARI   = @{ Metin = 'UYARI';   Renk = 'Red'      ; Sira = 1 }
-        BILGI   = @{ Metin = 'BİLGİ';   Renk = 'Cyan'     ; Sira = 4 }
-        ATLANDI = @{ Metin = 'ATLANDI'; Renk = 'DarkGray' ; Sira = 5 }
+        IYI     = @{ Metin = (T 'ortak.rozet.iyi');     Renk = 'Green'    ; Sira = 3 }
+        DIKKAT  = @{ Metin = (T 'ortak.rozet.dikkat');  Renk = 'Yellow'   ; Sira = 2 }
+        UYARI   = @{ Metin = (T 'ortak.rozet.uyari');   Renk = 'Red'      ; Sira = 1 }
+        BILGI   = @{ Metin = (T 'ortak.rozet.bilgi');   Renk = 'Cyan'     ; Sira = 4 }
+        ATLANDI = @{ Metin = (T 'ortak.rozet.atlandi'); Renk = 'DarkGray' ; Sira = 5 }
     }
 
-    # Sayi gosterimi her zaman Turkce bicimde (1.234,5); ayristirma her zaman InvariantCulture.
-    try { $global:TT_TR = [Globalization.CultureInfo]::GetCultureInfo('tr-TR') } catch { $global:TT_TR = [Globalization.CultureInfo]::InvariantCulture }
-
-    # Test adimlarinda kullanilan araclar (tek yerden tanim)
-    #   Surucu  : cekirdek surucusu / dogrudan donanim erisimi gerekir (ARM64'te calismaz)
-    #   Yonetici: yonetici yetkisi olmadan anlamli calismaz
-    #   Adlar   : calisip calismadigini anlamak icin surec adlari
-    $global:TT_AracTanim = [ordered]@{
-        HWiNFO          = @{ Ad = 'HWiNFO';          Folder = 'HWiNFO64';        Patterns = @('HWiNFO_ARM64.exe', 'HWiNFO64.exe', 'HWiNFO32.exe', 'HWiNFO*.exe'); Surucu = $false; Yonetici = $false; Adlar = @('HWiNFO64', 'HWiNFO32', 'HWiNFO_ARM64') }
-        CrystalDiskInfo = @{ Ad = 'CrystalDiskInfo'; Folder = 'CrystalDiskInfo'; Patterns = @('DiskInfoA64.exe', 'DiskInfo64.exe', 'DiskInfo32.exe', 'DiskInfo*.exe'); Surucu = $false; Yonetici = $true; Adlar = @('DiskInfoA64', 'DiskInfo64', 'DiskInfo32') }
-        CrystalDiskMark = @{ Ad = 'CrystalDiskMark'; Folder = 'CrystalDiskMark'; Patterns = @('DiskMarkA64.exe', 'DiskMark64.exe', 'DiskMark32.exe', 'DiskMark*.exe'); Surucu = $false; Yonetici = $false; Adlar = @('DiskMarkA64', 'DiskMark64', 'DiskMark32') }
-        TestMem5        = @{ Ad = 'TestMem5';        Folder = 'TestMem5';        Patterns = @('TM5.exe', 'TestMem5*.exe'); Surucu = $true; Yonetici = $false; Adlar = @('TM5', 'TestMem5') }
-        Victoria        = @{ Ad = 'Victoria';        Folder = 'Victoria';        Patterns = @('Victoria.exe', 'Victoria*.exe'); Surucu = $true; Yonetici = $false; Adlar = @('Victoria') }
-        OCCT            = @{ Ad = 'OCCT';            Folder = 'OCCT';            Patterns = @('OCCT.exe', 'OCCT*.exe'); Surucu = $true; Yonetici = $false; Adlar = @('OCCT') }
-        FurMark         = @{ Ad = 'FurMark';         Folder = 'FurMark';         Patterns = @('FurMark_GUI.exe', 'FurMark*.exe', 'furmark*.exe'); Surucu = $true; Yonetici = $false; Adlar = @('FurMark_GUI', 'furmark', 'FurMark') }
-    }
+    $global:TT_AracTanim = Get-AracTanimlari -Kok $Kok
     $global:TT_DosyaOnbellek = @{}
     $global:TT_Gecici = New-Object System.Collections.ArrayList
+}
+
+# ---------------------------------------------------------------------
+#  Dil (TR / EN)
+#  Metinler _sistem\dil\<modul>.<dil>.psd1 dosyalarindadir (anahtar = metin).
+#  Kod icinde yalnizca anahtar kullanilir:  T 'anahtar' [bicim argumanlari]
+#  Eksik bir anahtar once Turkce tabloya, o da yoksa anahtarin kendisine duser.
+# ---------------------------------------------------------------------
+function Initialize-Dil {
+    param([string]$Dil = 'tr')
+    if (@('tr', 'en') -notcontains $Dil) { $Dil = 'tr' }
+    $global:TT_Dil = $Dil
+    $global:TT_Metin = @{}
+    $global:TT_MetinYedek = @{}
+    $dilDizini = Join-Path (Split-Path -Parent $PSScriptRoot) 'dil'
+    foreach ($kod in (@('tr', $Dil) | Select-Object -Unique)) {
+        $dosyalar = @(Get-ChildItem -LiteralPath $dilDizini -Filter "*.$kod.psd1" -ErrorAction SilentlyContinue | Sort-Object Name)
+        foreach ($d in $dosyalar) {
+            $h = $null
+            try { $h = Import-PowerShellDataFile -LiteralPath $d.FullName -ErrorAction Stop } catch { $h = $null }
+            if (-not $h) { continue }
+            foreach ($k in $h.Keys) {
+                if ($kod -eq 'tr') { $global:TT_MetinYedek[$k] = $h[$k] }
+                if ($kod -eq $Dil) { $global:TT_Metin[$k] = $h[$k] }
+            }
+        }
+    }
+    $kultur = @{ tr = 'tr-TR'; en = 'en-US' }[$Dil]
+    try { $global:TT_Kultur = [Globalization.CultureInfo]::GetCultureInfo($kultur) } catch { $global:TT_Kultur = [Globalization.CultureInfo]::InvariantCulture }
+}
+
+function T {
+    # Kullanim: T 'anahtar'            -> metin
+    #           T 'anahtar' $a $b      -> [string]::Format(metin, $a, $b)  ({0}, {1} ...)
+    param(
+        [Parameter(Mandatory = $true, Position = 0)][string]$Anahtar,
+        [Parameter(ValueFromRemainingArguments = $true)][object[]]$Arg
+    )
+    if ($null -eq $global:TT_Metin) { Initialize-Dil 'tr' }
+    $s = $global:TT_Metin[$Anahtar]
+    if ($null -eq $s) { $s = $global:TT_MetinYedek[$Anahtar] }
+    if ($null -eq $s) { return $Anahtar }
+    # Not: tek argumanli @(0) / @('') dizisi PowerShell'de $false sayilir; bu yuzden Count ile bakilir.
+    if ($null -ne $Arg -and $Arg.Count -gt 0) {
+        try { return [string]::Format($global:TT_Kultur, $s, $Arg) } catch { return $s }
+    }
+    return $s
+}
+
+function Get-AracManifesti {
+    # _sistem\araclar.psd1 -> arac tanimlari dizisi (tek kaynak). Okunamazsa bos dizi.
+    # -Kok verilirse <Kok>\_sistem\araclar.psd1 okunur; verilmezse bu dosyanin yanindaki _sistem klasoru.
+    param([string]$Kok = '')
+    $sistem = Split-Path -Parent $PSScriptRoot
+    if ($Kok) { $sistem = Join-Path $Kok '_sistem' }
+    $yol = Join-Path $sistem 'araclar.psd1'
+    try { return @((Import-PowerShellDataFile -LiteralPath $yol -ErrorAction Stop).Araclar) } catch { return @() }
+}
+
+function Get-AracTanimlari {
+    # Manifestten arac tablosu: Anahtar -> @{ Ad, Folder, Klasor, Dizin, Patterns, Adlar, Surucu, Yonetici, Adimda }
+    #   Klasor : koke gore klasor (manifestteki gibi, orn. 'araclar\HWiNFO64')
+    #   Folder : araclar\ altindaki klasor adi (eski arayuz: Find-Tool / -TestEksikArac bununla eslesir)
+    #   Dizin  : tam yol
+    # Manifest okunamazsa tablo bos kalir; araclar "bulunamadi" sayilir, program cokmez.
+    param([Parameter(Mandatory = $true)][string]$Kok)
+    $tablo = [ordered]@{}
+    foreach ($a in @(Get-AracManifesti -Kok $Kok)) {
+        try {
+            if (-not $a -or -not $a.Anahtar -or -not $a.Klasor) { continue }
+            $klasor = ([string]$a.Klasor).Trim().TrimEnd('\')
+            $ad = [string]$a.Ad
+            if (-not $ad) { $ad = [string]$a.Anahtar }
+            $tablo[[string]$a.Anahtar] = @{
+                Ad       = $ad
+                Folder   = ($klasor -replace '^araclar\\', '')
+                Klasor   = $klasor
+                Dizin    = (Join-Path $Kok $klasor)
+                Patterns = @($a.Patterns | Where-Object { $_ })
+                Adlar    = @($a.Adlar | Where-Object { $_ })
+                Surucu   = [bool]$a.Surucu
+                Yonetici = [bool]$a.Yonetici
+                Adimda   = [bool]$a.Adimda
+            }
+        } catch { }
+    }
+    return $tablo
 }
 
 function Get-RozetBilgi {
@@ -109,7 +183,7 @@ function Get-WindowsBilgisi {
         if ($r.Major -lt 10) { $r.Major = 10 }
         if ($r.Derleme -ge 22000) { $r.Ad = 'Windows 11' } else { $r.Ad = 'Windows 10' }
     } else {
-        $r.Ad = 'Windows (10 öncesi)'
+        $r.Ad = (T 'ortak.win_eski')
     }
     return $r
 }
@@ -290,8 +364,8 @@ function Write-Banner {
     $alt = '  ╚' + ('═' * $g) + '╝'
     $satirlar = @(
         @{ T = ''; R = 'White' },
-        @{ T = 'İKİNCİ EL LAPTOP TEST ARACI'; R = 'White' },
-        @{ T = 'Taşınabilir test seti  ·  USB bellekten çalışır  ·  Kurulum yapmaz'; R = 'Gray' },
+        @{ T = (T 'ortak.banner_baslik'); R = 'White' },
+        @{ T = (T 'ortak.banner_alt'); R = 'Gray' },
         @{ T = ''; R = 'White' }
     )
     Write-Host ''
@@ -321,7 +395,7 @@ function Write-AdimBaslik {
     Write-Host ''
     Write-Cizgi -Renk 'DarkCyan' -Karakter '═'
     Write-Renkli '  ' -AyniSatir
-    Write-Renkli (" ADIM $No/$Toplam ") 'White' -AyniSatir -Arka 'DarkCyan'
+    Write-Renkli (T 'ortak.adim' $No $Toplam) 'White' -AyniSatir -Arka 'DarkCyan'
     Write-Renkli ('  ·  ' + $Ad) 'White'
     # Ilerleme cubugu
     $dolu = [Math]::Max(0, [Math]::Min($Toplam, $No - 1))
@@ -333,7 +407,7 @@ function Write-AdimBaslik {
     Write-Renkli ('■' * $dolu) 'Green' -AyniSatir
     Write-Renkli ('■') 'Yellow' -AyniSatir
     if ($bos -gt 1) { Write-Renkli ('░' * ($bos - 1)) 'DarkGray' -AyniSatir }
-    Write-Renkli ("  tamamlanan: %$yuzde") 'DarkGray'
+    Write-Renkli (T 'ortak.tamamlanan' $yuzde) 'DarkGray'
     Write-Cizgi -Renk 'DarkCyan' -Karakter '═'
 }
 
@@ -355,7 +429,8 @@ function Write-Satir {
 
 function Write-Talimat {
     # Numarali talimat listesi
-    param([string[]]$Satirlar, [string]$Baslik = 'Yapılacaklar')
+    param([string[]]$Satirlar, [string]$Baslik = '')
+    if (-not $Baslik) { $Baslik = T 'ortak.yapilacaklar' }
     Write-Renkli ('  ' + $Baslik + ':') 'Yellow'
     $i = 1
     foreach ($s in $Satirlar) {
@@ -371,11 +446,14 @@ function Write-Not {
 }
 
 # ---------------------------------------------------------------------
-#  Sayi bicimleme (gosterim Turkce, kultur ayarindan bagimsiz)
+#  Sayi bicimleme: gosterim secili dilin kulturuyle (tr: 1.234,5 · en: 1,234.5),
+#  ayristirma her zaman InvariantCulture (ConvertTo-Sayi).
 # ---------------------------------------------------------------------
 function Format-Sayi {
     param($Deger, [int]$Basamak = 0)
-    try { return ([double]$Deger).ToString('N' + $Basamak, $global:TT_TR) } catch { return [string]$Deger }
+    $k = $global:TT_Kultur
+    if (-not $k) { $k = [Globalization.CultureInfo]::InvariantCulture }
+    try { return ([double]$Deger).ToString('N' + $Basamak, $k) } catch { return [string]$Deger }
 }
 
 function ConvertTo-Sayi {
@@ -438,11 +516,11 @@ function Get-KisaHata {
         elseif ($Hata -is [Exception]) { $m = $Hata.Message }
         else { $m = [string]$Hata }
         $m = (($m -split "`r?`n") | Where-Object { $_.Trim() } | Select-Object -First 1)
-        if (-not $m) { $m = 'bilinmeyen hata' }
+        if (-not $m) { $m = T 'ortak.bilinmeyen_hata' }
         $m = $m.Trim()
         if ($m.Length -gt 110) { $m = $m.Substring(0, 107) + '...' }
         return $m
-    } catch { return 'bilinmeyen hata' }
+    } catch { return (T 'ortak.bilinmeyen_hata') }
 }
 
 function Get-HataKodu {
@@ -614,7 +692,9 @@ function Read-Guvenli {
 }
 
 function Read-EH {
-    # Doner: 'E' (evet), 'H' (hayir), 'A' (atla)
+    # Doner (dilden bagimsiz ic kodlar): 'E' (evet), 'H' (hayir), 'A' (atla).
+    # Her iki dilde de E/Y/EVET/YES, H/N/HAYIR/NO ve A/S/ATLA/SKIP kabul edilir;
+    # istemde secili dilin harfleri gosterilir (tr: E/H, A = atla · en: Y/N, S = skip).
     param([string]$Soru)
     if ($global:TT.Otomatik) { return 'A' }
     $deneme = 0
@@ -622,15 +702,15 @@ function Read-EH {
         $deneme++
         Write-Renkli '  ? ' 'Magenta' -AyniSatir
         Write-Renkli $Soru 'White' -AyniSatir
-        Write-Renkli ' [E/H]' 'Yellow' -AyniSatir
-        Write-Renkli ' (A = atla) ' 'DarkGray' -AyniSatir
+        Write-Renkli (T 'ortak.eh_secenek') 'Yellow' -AyniSatir
+        Write-Renkli (T 'ortak.eh_atla') 'DarkGray' -AyniSatir
         $c = Read-Guvenli
         if ($null -eq $c) { return 'A' }
         $c = $c.Trim().ToUpperInvariant()
         if ($c -match '^(E|EVET|Y|YES|J|JA)$') { return 'E' }
         if ($c -match '^(H|HAYIR|HAYİR|N|NO|NEIN)$') { return 'H' }
         if ($c -match '^(A|ATLA|S|SKIP)$') { return 'A' }
-        Write-Renkli '    Lütfen E, H veya A yazıp Enter''a bas.' 'DarkYellow'
+        Write-Renkli ('    ' + (T 'ortak.eh_tekrar')) 'DarkYellow'
         if ($deneme -ge 10) { return 'A' }
     }
 }
@@ -640,7 +720,7 @@ function Read-Metin {
     if ($global:TT.Otomatik) { return '' }
     Write-Renkli '  > ' 'Magenta' -AyniSatir
     Write-Renkli $Soru 'White' -AyniSatir
-    Write-Renkli ' (boş geçilebilir): ' 'DarkGray' -AyniSatir
+    Write-Renkli (T 'ortak.bos_gecilebilir') 'DarkGray' -AyniSatir
     $c = Read-Guvenli
     if ($null -eq $c) { return '' }
     return $c.Trim()
@@ -655,7 +735,7 @@ function Read-Sayi {
         $deneme++
         Write-Renkli '  # ' 'Magenta' -AyniSatir
         Write-Renkli $Soru 'White' -AyniSatir
-        Write-Renkli ' (boş geçilebilir): ' 'DarkGray' -AyniSatir
+        Write-Renkli (T 'ortak.bos_gecilebilir') 'DarkGray' -AyniSatir
         $c = Read-Guvenli
         if ($null -eq $c) { return $null }
         $c = $c.Trim() -replace '[^\d,\.]', ''
@@ -666,14 +746,15 @@ function Read-Sayi {
         else { $c = $c -replace ',', '.' }
         $d = ConvertTo-Sayi $c
         if ($null -ne $d) { return $d }
-        Write-Renkli '    Sayı anlaşılamadı, tekrar dener misin? (örn. 3450)' 'DarkYellow'
+        Write-Renkli ('    ' + (T 'ortak.sayi_anlasilamadi')) 'DarkYellow'
         if ($deneme -ge 5) { return $null }
     }
 }
 
 function Wait-Enter {
-    param([string]$Mesaj = 'Hazır olunca Enter''a bas...')
+    param([string]$Mesaj = '')
     if ($global:TT.Otomatik) { return }
+    if (-not $Mesaj) { $Mesaj = T 'ortak.enter_hazir' }
     Write-Renkli ('  » ' + $Mesaj) 'DarkYellow' -AyniSatir
     $null = Read-Guvenli
 }
@@ -720,17 +801,18 @@ function Get-MakinePuani {
 }
 
 function Get-AracDosyalari {
-    param([string]$Folder)
-    if ($global:TT_DosyaOnbellek.ContainsKey($Folder)) { return $global:TT_DosyaOnbellek[$Folder] }
+    # Arac klasorundeki (tam yol) .exe dosyalari; kurulum/kaldirma programlari haric. Oturum boyunca onbellekte.
+    param([string]$Dizin)
+    if ($global:TT_DosyaOnbellek.ContainsKey($Dizin)) { return $global:TT_DosyaOnbellek[$Dizin] }
     $liste = @()
     try {
-        $dizin = Join-Path $global:TT.AraclarDizini $Folder
+        $dizin = $Dizin
         if (Test-Path -LiteralPath $dizin -PathType Container) {
             $liste = @(Get-ChildItem -LiteralPath $dizin -Recurse -File -Filter '*.exe' -ErrorAction SilentlyContinue |
                 Where-Object { $_.Name -notmatch '^(unins|uninst|setup|install|vc_?redist|dxsetup)' })
         }
     } catch { $liste = @() }
-    $global:TT_DosyaOnbellek[$Folder] = $liste
+    $global:TT_DosyaOnbellek[$Dizin] = $liste
     return $liste
 }
 
@@ -739,13 +821,13 @@ function Get-AracBilgi {
     param([Parameter(Mandatory = $true)][string]$Anahtar)
     $t = $global:TT_AracTanim[$Anahtar]
     $b = [pscustomobject]@{ Anahtar = $Anahtar; Ad = $Anahtar; Yol = $null; Durum = 'yok'; Sebep = ''; Adlar = @() }
-    if (-not $t) { $b.Sebep = "tanımsız araç: $Anahtar"; return $b }
+    if (-not $t) { $b.Sebep = T 'ortak.arac_tanimsiz' $Anahtar; return $b }
     $b.Ad = $t.Ad
     $b.Adlar = $t.Adlar
-    $b.Sebep = "araç bulunamadı: araclar\$($t.Folder) (dosya eksik ya da güvenlik yazılımı kaldırmış olabilir)"
+    $b.Sebep = T 'ortak.arac_bulunamadi' $t.Klasor
     if (@($global:TT.TestEksik) -contains $t.Folder -or @($global:TT.TestEksik) -contains $Anahtar) { return $b }
 
-    $dosyalar = @(Get-AracDosyalari $t.Folder)
+    $dosyalar = @(Get-AracDosyalari $t.Dizin)
     if ($dosyalar.Count -eq 0) { return $b }
 
     $en = $null; $enPuan = 99; $enSira = 99; $uyumsuzVar = $false; $enMakine = 0
@@ -764,24 +846,24 @@ function Get-AracBilgi {
     if (-not $en) {
         if ($uyumsuzVar) {
             $b.Durum = 'uyumsuz'
-            $b.Sebep = "$($t.Ad) bu işlemci mimarisinde ($($global:TT.Mimari)) çalışmıyor"
+            $b.Sebep = T 'ortak.arac_mimari' $t.Ad $global:TT.Mimari
         }
         return $b
     }
     $b.Yol = $en.FullName
     if ($global:TT.Mimari -eq 'ARM64' -and $t.Surucu -and $enMakine -ne 0xAA64 -and $enMakine -ne 0xA641) {
         $b.Durum = 'uyumsuz'
-        $b.Sebep = "$($t.Ad) ARM64 işlemcili cihazlarda çalışmaz (donanım sürücüsü gerektirir)"
+        $b.Sebep = T 'ortak.arac_arm64' $t.Ad
         return $b
     }
     if ($global:TT.SModu) {
         $b.Durum = 'smodu'
-        $b.Sebep = "$($t.Ad) çalıştırılamaz (Windows S modu .exe çalıştırmaya izin vermiyor)"
+        $b.Sebep = T 'ortak.arac_smodu' $t.Ad
         return $b
     }
     if ($t.Yonetici -and -not $global:TT.Yonetici) {
         $b.Durum = 'yonetici'
-        $b.Sebep = "$($t.Ad) yönetici yetkisi gerektirir"
+        $b.Sebep = T 'ortak.arac_yonetici' $t.Ad
         return $b
     }
     $b.Durum = 'hazir'
@@ -791,6 +873,7 @@ function Get-AracBilgi {
 
 function Find-Tool {
     # Geriye uyumluluk: araclar\<Folder> altinda calistirilabilir en uygun .exe yolu (yoksa $null).
+    # Desenler manifestten gelir; $Patterns yalnizca eski cagrilarla uyumluluk icin kabul edilir.
     param([Parameter(Mandatory = $true)][string]$Folder, [string[]]$Patterns = @('*.exe'))
     foreach ($k in @($global:TT_AracTanim.Keys)) {
         if ($global:TT_AracTanim[$k].Folder -eq $Folder) {
@@ -810,18 +893,10 @@ function Get-AracAdim {
     switch ($b.Durum) {
         'hazir'    { return $b }
         'yonetici' { return $b }
-        'uyumsuz'  { Add-Sonuc -Adim $Adim -Durum 'BILGI' -Deger ($b.Sebep + '; adım atlandı') }
+        'uyumsuz'  { Add-Sonuc -Adim $Adim -Durum 'BILGI' -Deger ($b.Sebep + (T 'ortak.adim_atlandi_ek')) }
         default    { Add-Sonuc -Adim $Adim -Durum 'ATLANDI' -Deger ("$Adim – " + $b.Sebep) }
     }
     return $null
-}
-
-function Get-AracZorunlu {
-    # Arac yoksa adimi "ATLANDI" yapacak anlamli bir hata firlatir.
-    param([string]$Folder, [string[]]$Patterns)
-    $yol = Find-Tool -Folder $Folder -Patterns $Patterns
-    if (-not $yol) { throw "araç bulunamadı: araclar\$Folder" }
-    return $yol
 }
 
 function Test-AracCalisiyor {
@@ -838,8 +913,8 @@ function Start-Arac {
     # Bir .exe'yi kendi klasorunde baslatir. Basarisizsa veya ~3 sn icinde kapanirsa anlamli hata firlatir.
     param([Parameter(Mandatory = $true)][string]$Yol, [string[]]$Argumanlar = @(), [switch]$Gizli, [string[]]$Adlar = @(), [switch]$KontrolEtme)
     $dosyaAd = [IO.Path]::GetFileName($Yol)
-    if (-not (Test-Path -LiteralPath $Yol)) { throw "araç dosyası bulunamadı: $dosyaAd (güvenlik yazılımı kaldırmış olabilir)" }
-    if ($global:TT.SModu) { throw 'araç başlatılamadı (Windows S modu .exe çalıştırmaya izin vermiyor)' }
+    if (-not (Test-Path -LiteralPath $Yol)) { throw (T 'ortak.arac_dosya_yok' $dosyaAd) }
+    if ($global:TT.SModu) { throw (T 'ortak.arac_smodu_baslat') }
     $p = @{ FilePath = $Yol; WorkingDirectory = ([IO.Path]::GetDirectoryName($Yol)); PassThru = $true; ErrorAction = 'Stop' }
     if ($Argumanlar -and $Argumanlar.Count -gt 0) { $p.ArgumentList = @($Argumanlar | ForEach-Object { ConvertTo-KomutArgumani $_ }) }
     if ($Gizli) { $p.WindowStyle = 'Hidden' }
@@ -849,14 +924,14 @@ function Start-Arac {
     } catch {
         $kod = Get-HataKodu $_
         switch ($kod) {
-            1223 { throw 'araç açılamadı: yönetici izni verilmedi (UAC)' }
-            { $_ -in 225, 226 } { throw 'araç açılamadı (güvenlik yazılımı engelledi)' }
-            5    { throw 'araç açılamadı: erişim reddedildi (güvenlik yazılımı veya yetki engeli olabilir)' }
-            { $_ -in 1260, 4551, 4556, 1259 } { throw 'araç açılamadı (sistem ilkesi / uygulama denetimi engelledi)' }
-            { $_ -in 193, 216 } { throw 'araç açılamadı (bu işlemci mimarisinde çalışmıyor)' }
-            2    { throw "araç dosyası bulunamadı: $dosyaAd (güvenlik yazılımı kaldırmış olabilir)" }
+            1223 { throw (T 'ortak.arac_uac') }
+            { $_ -in 225, 226 } { throw (T 'ortak.arac_guvenlik') }
+            5    { throw (T 'ortak.arac_erisim') }
+            { $_ -in 1260, 4551, 4556, 1259 } { throw (T 'ortak.arac_ilke') }
+            { $_ -in 193, 216 } { throw (T 'ortak.arac_mimari_acilamadi') }
+            2    { throw (T 'ortak.arac_dosya_yok' $dosyaAd) }
         }
-        throw ('araç açılamadı: ' + (Get-KisaHata $_))
+        throw (T 'ortak.arac_acilamadi' (Get-KisaHata $_))
     }
     if (-not $islem) { return $null }
     try { $null = $islem.Handle } catch { }   # cikis kodunu okuyabilmek icin
@@ -876,8 +951,8 @@ function Start-Arac {
             $kod = $null
             try { $kod = $islem.ExitCode } catch { }
             $ek = ''
-            if ($null -ne $kod -and $kod -ne 0) { $ek = " [çıkış kodu $kod]" }
-            throw ("araç açılamadı (güvenlik yazılımı engellemiş olabilir)" + $ek)
+            if ($null -ne $kod -and $kod -ne 0) { $ek = T 'ortak.cikis_kodu' $kod }
+            throw ((T 'ortak.arac_kapandi') + $ek)
         }
     }
     return $islem
@@ -886,9 +961,11 @@ function Start-Arac {
 function Wait-AracEnter {
     # Kullanici Enter'a basana kadar bekler; bu sirada arac kapanirsa hemen tarafsizca bildirir.
     # Doner: Kapandi (Enter'dan once kapandi mi), Erken (bekleme basladiktan sonra $ErkenSn icinde kapandi mi)
-    param([string]$Mesaj = 'Hazır olunca Enter''a bas...', [string[]]$Adlar = @(), [string]$AracAd = 'Araç', [int]$ErkenSn = 20)
+    param([string]$Mesaj = '', [string[]]$Adlar = @(), [string]$AracAd = '', [int]$ErkenSn = 20)
     $sonuc = [pscustomobject]@{ Kapandi = $false; Erken = $false }
     if ($global:TT.Otomatik) { return $sonuc }
+    if (-not $Mesaj) { $Mesaj = T 'ortak.enter_hazir' }
+    if (-not $AracAd) { $AracAd = T 'ortak.arac_varsayilan' }
     Write-Renkli ('  » ' + $Mesaj) 'DarkYellow' -AyniSatir
     $tusDestek = $false
     try { $null = [Console]::KeyAvailable; $tusDestek = $true } catch { }
@@ -906,11 +983,11 @@ function Wait-AracEnter {
                     $sonuc.Erken = ($sw.Elapsed.TotalSeconds -le $ErkenSn)
                     Write-Host ''
                     if ($sonuc.Erken) {
-                        Write-Rozet 'BILGI' "$AracAd penceresi kısa süre içinde kapandı (bazı sürücü veya güvenlik yazılımlarıyla olabiliyor)."
-                        Write-Not 'Bu adım atlanacak. Devam etmek için Enter''a bas.'
+                        Write-Rozet 'BILGI' (T 'ortak.arac_erken_kapandi' $AracAd)
+                        Write-Not (T 'ortak.arac_erken_not')
                     } else {
-                        Write-Rozet 'BILGI' "$AracAd penceresi kapandı. Sen kapattıysan sorun yok."
-                        Write-Not 'Devam etmek için Enter''a bas.'
+                        Write-Rozet 'BILGI' (T 'ortak.arac_kapandi_bilgi' $AracAd)
+                        Write-Not (T 'ortak.devam_enter')
                     }
                     Write-Renkli '  » ' 'DarkYellow' -AyniSatir
                 }
@@ -930,12 +1007,12 @@ function Open-Sayfa {
     # Bir HTML dosyasini (veya URL'yi) varsayilan tarayicida acar.
     param([Parameter(Mandatory = $true)][string]$Yol)
     if ($Yol -notmatch '^(https?|microsoft\.[a-z\.]+|ms-[a-z\-]+):' -and -not (Test-Path -LiteralPath $Yol)) {
-        throw ("sayfa bulunamadı: " + (Split-Path -Leaf $Yol))
+        throw (T 'ortak.sayfa_bulunamadi' (Split-Path -Leaf $Yol))
     }
     try {
         Start-Process -FilePath $Yol -ErrorAction Stop | Out-Null
     } catch {
-        try { Invoke-Item -LiteralPath $Yol -ErrorAction Stop } catch { throw ("sayfa açılamadı: " + (Get-KisaHata $_)) }
+        try { Invoke-Item -LiteralPath $Yol -ErrorAction Stop } catch { throw (T 'ortak.sayfa_acilamadi' (Get-KisaHata $_)) }
     }
 }
 

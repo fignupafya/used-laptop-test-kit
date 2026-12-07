@@ -23,7 +23,10 @@
 function Sgl-Tarih {
     param($Zaman)
     if ($null -eq $Zaman) { return '-' }
-    try { return ([datetime]$Zaman).ToString('dd.MM.yyyy', [Globalization.CultureInfo]::InvariantCulture) } catch { return '-' }
+    # Bicim dil tablosunda (tr: gg.aa.yyyy); kultur etkin dilinkidir
+    $k = $global:TT_Kultur
+    if ($null -eq $k) { $k = [Globalization.CultureInfo]::InvariantCulture }
+    try { return ([datetime]$Zaman).ToString((T 'saglik_gecmisi.tarih_bicimi'), $k) } catch { return '-' }
 }
 
 function Sgl-SonZaman {
@@ -205,16 +208,16 @@ function Sgl-DahiliDiskler {
 # ---------------------------------------------------------------------
 function Sgl-HataGecmisiDegerlendir {
     param($Veri, $DahiliDiskler, [string]$SistemSurucusu = 'C:', $KurulumTarihi = $null)
-    $adim = 'Donanım hata geçmişi'
+    $adim = T 'saglik_gecmisi.adim_gecmis'
     $tr = [Globalization.CultureInfo]::InvariantCulture
 
     if ($Veri.Durum -eq 'zamanasimi') {
-        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger 'Olay kayıtları zamanında okunamadı; bu kontrol yapılamadı' -Not 'Windows olay günlüğü hizmeti yanıt vermedi.'
+        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger (T 'saglik_gecmisi.zamanasimi') -Not (T 'saglik_gecmisi.zamanasimi_not')
         return
     }
     $kume = $Veri.Kume
     if ($Veri.Durum -ne 'tamam' -or $null -eq $kume) {
-        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger 'Olay kayıtları okunamadı; bu kontrol yapılamadı'
+        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger (T 'saglik_gecmisi.okunamadi')
         return
     }
     $adlar = @('Cokme', 'KP41', 'WheaCiddi', 'WheaDuz', 'Disk', 'Depolama', 'Ntfs')
@@ -225,11 +228,8 @@ function Sgl-HataGecmisiDegerlendir {
     }
     if ($okunan -eq 0) {
         $erisim = (@($Veri.Hatalar) -join ' ') -match 'Unauthorized'
-        if ($erisim) {
-            Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger 'Olay kayıtları okunamadı (erişim izni yok); bu kontrol yapılamadı'
-        } else {
-            Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger 'Olay kayıtları okunamadı; bu kontrol yapılamadı'
-        }
+        $k = $(if ($erisim) { 'saglik_gecmisi.okunamadi_erisim' } else { 'saglik_gecmisi.okunamadi' })
+        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger (T $k)
         return
     }
     function Sgl-K { param([string]$A) if ($kume.ContainsKey($A) -and $kume[$A].Tamam) { return @($kume[$A].Olaylar | Where-Object { $null -ne $_ }) } return @() }
@@ -241,11 +241,11 @@ function Sgl-HataGecmisiDegerlendir {
     if ($Veri.Eski) { try { $kapsamGun = [int][Math]::Floor(($simdi - [datetime]$Veri.Eski).TotalDays) } catch { } }
     $kisaGecmis = ($null -ne $kapsamGun -and $kapsamGun -lt 14)
     if ($Veri.Eski) {
-        $t = (Sgl-Tarih $Veri.Eski) + ' tarihinden beri'
-        if ($null -ne $kapsamGun) { $t += " ($kapsamGun gün)" }
-        Write-Satir 'Kayıt geçmişi' $t
+        if ($null -ne $kapsamGun) { $t = T 'saglik_gecmisi.kayit_gecmisi_gun' (Sgl-Tarih $Veri.Eski) $kapsamGun }
+        else { $t = T 'saglik_gecmisi.kayit_gecmisi_deger' (Sgl-Tarih $Veri.Eski) }
+        Write-Satir (T 'saglik_gecmisi.kayit_gecmisi') $t
     }
-    if ($KurulumTarihi) { Write-Satir 'Windows kurulumu' ((Sgl-Tarih $KurulumTarihi) + ' (kurulum veya sürüm yükseltmesi)') }
+    if ($KurulumTarihi) { Write-Satir (T 'saglik_gecmisi.kurulum') (T 'saglik_gecmisi.kurulum_deger' (Sgl-Tarih $KurulumTarihi)) }
 
     # --- Mavi ekran: WER 1001 + (eslesen 1001'i olmayan) Kernel-Power 41 BugcheckCode ---
     $cokmeler = New-Object System.Collections.ArrayList
@@ -313,69 +313,74 @@ function Sgl-HataGecmisiDegerlendir {
     $c90 = Sgl-GunIcinde $cokmeler 90
     $cTop = $cokmeler.Count
     $dC = 'IYI'
-    if ($c90 -ge 1) { $dC = 'UYARI'; $nedenU += "Son 90 günde $c90 mavi ekran (sistem çökmesi) kaydı" }
-    elseif ($cTop -ge 2) { $dC = 'DIKKAT'; $nedenD += "Son 180 günde $cTop mavi ekran (sistem çökmesi) kaydı" }
+    if ($c90 -ge 1) { $dC = 'UYARI'; $nedenU += (T 'saglik_gecmisi.neden_mavi_90' $c90) }
+    elseif ($cTop -ge 2) { $dC = 'DIKKAT'; $nedenD += (T 'saglik_gecmisi.neden_mavi_180' $cTop) }
     elseif ($cTop -eq 1) { $dC = 'BILGI' }
     if ($cTop -gt 0) {
         $son = $cokmeler | Sort-Object Zaman -Descending | Select-Object -First 1
-        $n = 'Mavi ekran sürücü veya donanım kaynaklı olabilir; son çökme ' + (Sgl-Tarih $son.Zaman)
-        if ($son.Kod) { $n += " (kod $($son.Kod))" }
+        $n = T 'saglik_gecmisi.not_mavi' (Sgl-Tarih $son.Zaman)
+        if ($son.Kod) { $n += (T 'saglik_gecmisi.not_mavi_kod' $son.Kod) }
         $notlar += $n
     }
-    [void]$satirlar.Add([pscustomobject]@{ Ad = 'Mavi ekran (sistem çökmesi)'; Sayi = $cTop; Sinir = (Sgl-Sinir 'Cokme'); Son = (Sgl-SonZaman $cokmeler); Durum = $dC })
+    [void]$satirlar.Add([pscustomobject]@{ Ad = (T 'saglik_gecmisi.satir_mavi'); Sayi = $cTop; Sinir = (Sgl-Sinir 'Cokme'); Son = (Sgl-SonZaman $cokmeler); Durum = $dC })
 
     # 2) Olumcul / duzeltilemeyen WHEA
     $w90 = Sgl-GunIcinde $wheaCiddi 90
     $dW = 'IYI'
-    if ($w90 -ge 1) { $dW = 'UYARI'; $nedenU += "$w90 ölümcül donanım hatası kaydı (WHEA, son 90 gün)" }
-    elseif ($wheaCiddi.Count -ge 1) { $dW = 'DIKKAT'; $nedenD += "$($wheaCiddi.Count) ölümcül donanım hatası kaydı (WHEA, 90 günden eski)" }
-    [void]$satirlar.Add([pscustomobject]@{ Ad = 'Ölümcül donanım hatası (WHEA)'; Sayi = $wheaCiddi.Count; Sinir = (Sgl-Sinir 'WheaCiddi'); Son = (Sgl-SonZaman $wheaCiddi); Durum = $dW })
+    if ($w90 -ge 1) { $dW = 'UYARI'; $nedenU += (T 'saglik_gecmisi.neden_whea_90' $w90) }
+    elseif ($wheaCiddi.Count -ge 1) { $dW = 'DIKKAT'; $nedenD += (T 'saglik_gecmisi.neden_whea_eski' $wheaCiddi.Count) }
+    [void]$satirlar.Add([pscustomobject]@{ Ad = (T 'saglik_gecmisi.satir_whea'); Sayi = $wheaCiddi.Count; Sinir = (Sgl-Sinir 'WheaCiddi'); Son = (Sgl-SonZaman $wheaCiddi); Durum = $dW })
 
     # 3) Duzeltilmis WHEA (yalnizca bilgi)
     $dWd = 'IYI'
-    if ($wheaDuz.Count -gt 0) { $dWd = 'BILGI'; $notlar += 'Düzeltilmiş donanım uyarıları çoğu cihazda görülebilir; tek başına sorun göstermez' }
-    [void]$satirlar.Add([pscustomobject]@{ Ad = 'Düzeltilmiş donanım uyarısı (WHEA)'; Sayi = $wheaDuz.Count; Sinir = (Sgl-Sinir 'WheaDuz'); Son = (Sgl-SonZaman $wheaDuz); Durum = $dWd })
+    if ($wheaDuz.Count -gt 0) { $dWd = 'BILGI'; $notlar += (T 'saglik_gecmisi.not_whea_duz') }
+    [void]$satirlar.Add([pscustomobject]@{ Ad = (T 'saglik_gecmisi.satir_whea_duz'); Sayi = $wheaDuz.Count; Sinir = (Sgl-Sinir 'WheaDuz'); Son = (Sgl-SonZaman $wheaDuz); Durum = $dWd })
 
     # 4) Beklenmeyen kapanma
     $k30 = Sgl-GunIcinde $kpYalin 30
     $dK = 'IYI'
-    if ($k30 -ge 10) { $dK = 'DIKKAT'; $nedenD += "Son 30 günde $k30 beklenmeyen kapanma" }
+    if ($k30 -ge 10) { $dK = 'DIKKAT'; $nedenD += (T 'saglik_gecmisi.neden_kapanma' $k30) }
     elseif ($kpDuz.Count -gt 0) { $dK = 'BILGI' }
     if ($kpDuz.Count -gt 0) {
-        $n = 'Beklenmeyen kapanma kaydı; güç tuşuna basılı tutarak kapatma, pilin tamamen bitmesi veya donma sonrası da oluşur'
-        if ($kpTus -gt 0) { $n += " ($kpTus tanesinde güç tuşu kullanılmış)" }
+        $n = T 'saglik_gecmisi.not_kapanma'
+        if ($kpTus -gt 0) { $n += (T 'saglik_gecmisi.not_kapanma_tus' $kpTus) }
         $notlar += $n
     }
-    [void]$satirlar.Add([pscustomobject]@{ Ad = 'Beklenmeyen kapanma'; Sayi = $kpDuz.Count; Sinir = (Sgl-Sinir 'KP41'); Son = (Sgl-SonZaman $kpDuz); Durum = $dK })
+    [void]$satirlar.Add([pscustomobject]@{ Ad = (T 'saglik_gecmisi.satir_kapanma'); Sayi = $kpDuz.Count; Sinir = (Sgl-Sinir 'KP41'); Son = (Sgl-SonZaman $kpDuz); Durum = $dK })
 
     # 5) Dahili diskte bozuk blok
     $dB = 'IYI'
-    if ($bozukBlok.Count -ge 3 -and $null -ne $DahiliDiskler) { $dB = 'DIKKAT'; $nedenD += "Dahili diskte $($bozukBlok.Count) bozuk blok kaydı" }
+    if ($bozukBlok.Count -ge 3 -and $null -ne $DahiliDiskler) { $dB = 'DIKKAT'; $nedenD += (T 'saglik_gecmisi.neden_bozuk_blok' $bozukBlok.Count) }
     elseif ($bozukBlok.Count -gt 0) { $dB = 'BILGI' }
-    $bbAd = 'Disk bozuk blok (dahili disk)'
-    if ($null -eq $DahiliDiskler) { $bbAd = 'Disk bozuk blok (tüm diskler)'; if ($bozukBlok.Count -gt 0) { $notlar += 'Disk kayıtlarının hangi diske ait olduğu belirlenemedi (USB bellekler de dahil olabilir)' } }
+    $bbAd = T 'saglik_gecmisi.satir_bozuk_blok_dahili'
+    if ($null -eq $DahiliDiskler) { $bbAd = T 'saglik_gecmisi.satir_bozuk_blok_tum'; if ($bozukBlok.Count -gt 0) { $notlar += (T 'saglik_gecmisi.not_disk_belirsiz') } }
     [void]$satirlar.Add([pscustomobject]@{ Ad = $bbAd; Sayi = $bozukBlok.Count; Sinir = (Sgl-Sinir 'Disk'); Son = (Sgl-SonZaman $bozukBlok); Durum = $dB })
 
     # 6) Dosya sistemi bozulmasi (sistem surucusu)
     $dN = 'IYI'
-    if ($ntfs.Count -ge 3) { $dN = 'DIKKAT'; $nedenD += "$sd sürücüsünde $($ntfs.Count) dosya sistemi bozulması kaydı" }
+    if ($ntfs.Count -ge 3) { $dN = 'DIKKAT'; $nedenD += (T 'saglik_gecmisi.neden_ntfs' $sd $ntfs.Count) }
     elseif ($ntfs.Count -gt 0) { $dN = 'BILGI' }
-    [void]$satirlar.Add([pscustomobject]@{ Ad = "Dosya sistemi bozulması ($sd)"; Sayi = $ntfs.Count; Sinir = (Sgl-Sinir 'Ntfs'); Son = (Sgl-SonZaman $ntfs); Durum = $dN })
+    [void]$satirlar.Add([pscustomobject]@{ Ad = (T 'saglik_gecmisi.satir_ntfs' ([string]$sd)); Sayi = $ntfs.Count; Sinir = (Sgl-Sinir 'Ntfs'); Son = (Sgl-SonZaman $ntfs); Durum = $dN })
 
     # 7) Disk erisim yeniden denemesi / sifirlama (yalnizca bilgi)
     $dE = 'IYI'
     if ($erisim.Count -gt 0) { $dE = 'BILGI' }
-    [void]$satirlar.Add([pscustomobject]@{ Ad = 'Disk erişimi yeniden deneme/sıfırlama'; Sayi = $erisim.Count; Sinir = ((Sgl-Sinir 'Disk') -or (Sgl-Sinir 'Depolama')); Son = (Sgl-SonZaman $erisim); Durum = $dE })
-    if ($harici -gt 0) { $notlar += "Harici/çıkarılabilir disklere ait $harici kayıt değerlendirmeye alınmadı" }
+    [void]$satirlar.Add([pscustomobject]@{ Ad = (T 'saglik_gecmisi.satir_erisim'); Sayi = $erisim.Count; Sinir = ((Sgl-Sinir 'Disk') -or (Sgl-Sinir 'Depolama')); Son = (Sgl-SonZaman $erisim); Durum = $dE })
+    if ($harici -gt 0) { $notlar += (T 'saglik_gecmisi.not_harici' $harici) }
 
     # --- Tablo ---
     $gen = Get-KonsolGenislik
     $adG = 40
     $tarihVar = ($gen -ge 80)
+    # Sutun basliklari dile gore uzayabilir: genislik en az eski sabit deger, gerekirse baslik + 1
+    $bSayi = T 'saglik_gecmisi.tablo_sayi'
+    $bSon = T 'saglik_gecmisi.tablo_son'
+    $sayiG = [Math]::Max(13, $bSayi.Length + 1)
+    $sonG = [Math]::Max(12, $bSon.Length + 1)
     Write-Host ''
-    $bas = '    ' + 'Kategori'.PadRight($adG) + 'Son 180 gün'.PadRight(13)
-    if ($tarihVar) { $bas += 'Son kayıt'.PadRight(12) }
-    $bas += 'Durum'
+    $bas = '    ' + (T 'saglik_gecmisi.tablo_kategori').PadRight($adG) + $bSayi.PadRight($sayiG)
+    if ($tarihVar) { $bas += $bSon.PadRight($sonG) }
+    $bas += (T 'saglik_gecmisi.tablo_durum')
     Write-Renkli $bas 'DarkGray'
     foreach ($s in $satirlar) {
         $ad = [string]$s.Ad
@@ -385,17 +390,17 @@ function Sgl-HataGecmisiDegerlendir {
         $renk = 'White'
         if ($s.Sayi -eq 0) { $renk = 'DarkGray' }
         Write-Renkli ('    ' + $ad.PadRight($adG)) $renk -AyniSatir
-        Write-Renkli ($sayi.PadRight(13)) $renk -AyniSatir
-        if ($tarihVar) { Write-Renkli ((Sgl-Tarih $s.Son).PadRight(12)) $renk -AyniSatir }
+        Write-Renkli ($sayi.PadRight($sayiG)) $renk -AyniSatir
+        if ($tarihVar) { Write-Renkli ((Sgl-Tarih $s.Son).PadRight($sonG)) $renk -AyniSatir }
         $rb = Get-RozetBilgi $s.Durum
         Write-Renkli ('[ ' + ([string]$rb.Metin).PadRight(7) + ' ]') $rb.Renk
     }
     Write-Host ''
 
     # --- Sonuc ---
-    if ($kisaGecmis) { $notlar += 'Kayıt geçmişi kısa (Windows yeni kurulmuş veya kayıtlar temizlenmiş olabilir); bu kontrol sınırlı bilgi verir' }
-    if ($eksik) { $notlar += 'Bazı kayıt türleri okunamadı' }
-    if ($Veri.Eski) { $notlar += ('Kayıtlar ' + (Sgl-Tarih $Veri.Eski) + ' tarihinden beri') }
+    if ($kisaGecmis) { $notlar += (T 'saglik_gecmisi.not_kisa') }
+    if ($eksik) { $notlar += (T 'saglik_gecmisi.not_eksik') }
+    if ($Veri.Eski) { $notlar += (T 'saglik_gecmisi.not_kayitlar_beri' (Sgl-Tarih $Veri.Eski)) }
     $not = ($notlar -join ' · ')
 
     if ($nedenU.Count -gt 0) {
@@ -403,16 +408,16 @@ function Sgl-HataGecmisiDegerlendir {
     } elseif ($nedenD.Count -gt 0) {
         Add-Sonuc -Adim $adim -Durum 'DIKKAT' -Deger ($nedenD -join '; ') -Not $not
     } elseif ($kisaGecmis) {
-        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger 'Ciddi hata kaydı yok; ancak kayıt geçmişi kısa' -Not $not
+        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger (T 'saglik_gecmisi.deger_kisa') -Not $not
     } elseif ($eksik) {
-        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger 'Okunabilen kayıtlarda donanım kaynaklı ciddi hata yok' -Not $not
+        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger (T 'saglik_gecmisi.deger_eksik') -Not $not
     } else {
-        Add-Sonuc -Adim $adim -Durum 'IYI' -Deger 'Kayıtlarda donanım kaynaklı ciddi hata yok' -Not $not
+        Add-Sonuc -Adim $adim -Durum 'IYI' -Deger (T 'saglik_gecmisi.deger_iyi') -Not $not
     }
 }
 
 function Invoke-DonanimHataGecmisi {
-    Write-Renkli '    Windows olay kayıtları inceleniyor (son 180 gün)...' 'DarkGray'
+    Write-Renkli ('    ' + (T 'saglik_gecmisi.inceleniyor')) 'DarkGray'
     $veri = Sgl-OlaylariOku -Gun 180 -ZamanAsimiSn 20
     $dahili = $null
     $kurulum = $null
@@ -432,38 +437,29 @@ function Invoke-DonanimHataGecmisi {
 #  B) Aygit Yoneticisi: arizali gorunen aygitlar
 # ---------------------------------------------------------------------
 function Sgl-SinifAdi {
+    # PNPClass (eslesme belirteci, cevrilmez) -> dil tablosundaki 'saglik_gecmisi.sinif_<ek>' anahtari
     param([string]$Sinif)
     $h = @{
-        'Camera' = 'Kamera'; 'Image' = 'Kamera'; 'AudioEndpoint' = 'Ses'; 'MEDIA' = 'Ses'; 'Net' = 'Ağ'
-        'USB' = 'USB'; 'USBDevice' = 'USB'; 'HIDClass' = 'Giriş aygıtı'; 'Bluetooth' = 'Bluetooth'
-        'Display' = 'Ekran kartı'; 'Monitor' = 'Ekran'; 'DiskDrive' = 'Disk'; 'Biometric' = 'Parmak izi / biyometrik'
-        'Keyboard' = 'Klavye'; 'Mouse' = 'Fare / touchpad'; 'Battery' = 'Batarya'; 'System' = 'Sistem aygıtı'
-        'SCSIAdapter' = 'Depolama denetleyicisi'; 'HDC' = 'Depolama denetleyicisi'; 'Sensor' = 'Sensör'
-        'SmartCardReader' = 'Kart okuyucu'; 'SDHost' = 'SD kart okuyucu'; 'Ports' = 'Bağlantı noktası'
-        'Firmware' = 'Ürün yazılımı'; 'Processor' = 'İşlemci'; 'SecurityDevices' = 'Güvenlik aygıtı (TPM)'
-        'UCM' = 'USB-C'; 'UcmCx' = 'USB-C'; 'Modem' = 'Modem'; 'Infrared' = 'Kızılötesi'; 'Proximity' = 'NFC'
-        'MTD' = 'Bellek aygıtı'; 'Computer' = 'Bilgisayar'; 'Volume' = 'Birim'; 'CDROM' = 'Optik sürücü'
+        'Camera' = 'kamera'; 'Image' = 'kamera'; 'AudioEndpoint' = 'ses'; 'MEDIA' = 'ses'; 'Net' = 'ag'
+        'USB' = 'usb'; 'USBDevice' = 'usb'; 'HIDClass' = 'giris'; 'Bluetooth' = 'bluetooth'
+        'Display' = 'ekran_karti'; 'Monitor' = 'ekran'; 'DiskDrive' = 'disk'; 'Biometric' = 'biyometrik'
+        'Keyboard' = 'klavye'; 'Mouse' = 'fare'; 'Battery' = 'batarya'; 'System' = 'sistem'
+        'SCSIAdapter' = 'depolama'; 'HDC' = 'depolama'; 'Sensor' = 'sensor'
+        'SmartCardReader' = 'kart_okuyucu'; 'SDHost' = 'sd_okuyucu'; 'Ports' = 'baglanti_noktasi'
+        'Firmware' = 'urun_yazilimi'; 'Processor' = 'islemci'; 'SecurityDevices' = 'guvenlik'
+        'UCM' = 'usbc'; 'UcmCx' = 'usbc'; 'Modem' = 'modem'; 'Infrared' = 'kizilotesi'; 'Proximity' = 'nfc'
+        'MTD' = 'bellek'; 'Computer' = 'bilgisayar'; 'Volume' = 'birim'; 'CDROM' = 'optik'
     }
-    if ($Sinif -and $h.ContainsKey($Sinif)) { return $h[$Sinif] }
+    if ($Sinif -and $h.ContainsKey($Sinif)) { return (T ('saglik_gecmisi.sinif_' + $h[$Sinif])) }
     if ($Sinif) { return $Sinif }
-    return 'Diğer'
+    return (T 'saglik_gecmisi.sinif_diger')
 }
 
 function Sgl-KodAciklama {
+    # Aygit Yoneticisi hata kodu aciklamasi (bilinen kodlar dil tablosunda 'saglik_gecmisi.kod_<n>')
     param([int]$Kod)
-    switch ($Kod) {
-        1  { return 'Aygıt doğru yapılandırılmamış' }
-        3  { return 'Aygıt sürücüsü bozuk olabilir veya sistem kaynağı yetersiz' }
-        10 { return 'Aygıt başlatılamıyor (sürücü veya donanım sorunu olabilir)' }
-        12 { return 'Aygıt için yeterli boş kaynak yok (kaynak çakışması)' }
-        19 { return 'Aygıtın yapılandırma bilgileri eksik veya bozuk' }
-        31 { return 'Aygıt düzgün çalışmıyor; sürücüsü yüklenemedi' }
-        38 { return 'Sürücünün önceki örneği hâlâ bellekte olduğu için sürücü yüklenemedi' }
-        39 { return 'Sürücü bozuk veya eksik olabilir' }
-        43 { return 'Aygıt sorun bildirdiği için Windows tarafından durduruldu (çoğu zaman donanım veya kablo arızası)' }
-        52 { return 'Sürücünün dijital imzası doğrulanamadı' }
-    }
-    return "Hata kodu $Kod"
+    if (@(1, 3, 10, 12, 19, 31, 38, 39, 43, 52) -contains $Kod) { return (T ('saglik_gecmisi.kod_' + $Kod)) }
+    return (T 'saglik_gecmisi.kod_diger' ([string]$Kod))
 }
 
 function Sgl-YazilimAygitiMi {
@@ -475,15 +471,16 @@ function Sgl-YazilimAygitiMi {
     if ($id -match '^(ROOT|SWD|SW|UMB|HTREE|BTHENUM|BTHLE|BTHLEDEVICE|BTHHFENUM|TSBUS|RDPBUS|PRINTENUM|WPDBUSENUMROOT|STORAGE\\VOLUME|VMBUS|ACPI_HAL|COMPOSITEBUS|\{)') { return $true }
     if ($id -match '^BTH\\MS_') { return $true }
     if (@('SoftwareDevice', 'SoftwareComponent', 'Extension', 'Printer', 'PrintQueue', 'WSDPrintDevice', 'WPD', 'LegacyDriver', 'Volume', 'VolumeSnapshot', 'SoftwareDevices') -contains $sinif) { return $true }
+    # Eslesme belirteci (cevrilmez): aygit adlari Windows diline gore TR veya EN olabilir
     if ([regex]::IsMatch($ad, 'virtual|sanal|vpn|hyper-v|vmware|virtualbox|wan miniport|kernel debug|hata ayıklama|wi-fi direct|teredo|isatap|6to4|ip-https|tap-windows|wireguard|openvpn|npcap|loopback|geri döngü|remote desktop|uzak masaüstü', 'IgnoreCase, CultureInvariant')) { return $true }
     return $false
 }
 
 function Sgl-AygitDegerlendir {
     param($Aygitlar)
-    $adim = 'Aygıt Yöneticisi'
+    $adim = T 'saglik_gecmisi.adim_aygit'
     if ($null -eq $Aygitlar) {
-        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger 'Aygıt listesi okunamadı; bu kontrol yapılamadı' -Not 'Aygıt Yöneticisi (devmgmt.msc) elle açılarak bakılabilir.'
+        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger (T 'saglik_gecmisi.aygit_okunamadi') -Not (T 'saglik_gecmisi.aygit_okunamadi_not')
         return
     }
     $isaretKod = @(1, 3, 10, 12, 19, 31, 38, 39, 43)
@@ -510,31 +507,26 @@ function Sgl-AygitDegerlendir {
     }
 
     $ekNot = @()
-    if ($devreDisi -gt 0) { $ekNot += "Devre dışı bırakılmış aygıt: $devreDisi" }
-    if ($imzasiz -gt 0) { $ekNot += "Sürücü imzası doğrulanamayan aygıt: $imzasiz" }
+    if ($devreDisi -gt 0) { $ekNot += (T 'saglik_gecmisi.devre_disi' $devreDisi) }
+    if ($imzasiz -gt 0) { $ekNot += (T 'saglik_gecmisi.imzasiz' $imzasiz) }
 
     if ($sorunlu.Count -eq 0) {
-        Add-Sonuc -Adim $adim -Durum 'IYI' -Deger 'Arızalı görünen aygıt yok' -Not ($ekNot -join ' · ')
+        Add-Sonuc -Adim $adim -Durum 'IYI' -Deger (T 'saglik_gecmisi.aygit_yok') -Not ($ekNot -join ' · ')
         return
     }
 
-    Write-Renkli '    Sorunlu görünen aygıtlar:' 'Gray'
+    Write-Renkli ('    ' + (T 'saglik_gecmisi.sorunlu_baslik')) 'Gray'
     foreach ($s in ($sorunlu | Sort-Object @{ Expression = { -not $_.Agir } }, Sinif)) {
         $renk = 'Yellow'
         if ($s.Agir) { $renk = 'Red' }
-        Write-Renkli ('    • ' + $s.Sinif + ' – ' + $s.Ad + ' (kod ' + $s.Kod + ')') $renk
+        Write-Renkli ('    ' + (T 'saglik_gecmisi.aygit_satir' $s.Sinif $s.Ad $s.Kod)) $renk
         Write-Renkli ('      ' + (Sgl-KodAciklama $s.Kod)) 'DarkGray'
     }
     $agirlar = @($sorunlu | Where-Object { $_.Agir })
-    $ozet = @($sorunlu | Sort-Object @{ Expression = { -not $_.Agir } } | ForEach-Object { $_.Sinif + ' (' + $_.Ad + ', kod ' + $_.Kod + ')' })
-    $ekNot = @("Aygıt Yöneticisi'nden (devmgmt.msc) ayrıntı görülebilir; yeniden başlatma veya sürücü kurulumu sonrası düzeliyorsa sorun sürücü kaynaklıdır") + $ekNot
-    if ($agirlar.Count -gt 0) {
-        $deger = 'Arızalı görünen aygıt: ' + ($ozet -join '; ')
-        Add-Sonuc -Adim $adim -Durum 'UYARI' -Deger $deger -Not ($ekNot -join ' · ')
-    } else {
-        $deger = 'Sorun bildiren aygıt: ' + ($ozet -join '; ')
-        Add-Sonuc -Adim $adim -Durum 'DIKKAT' -Deger $deger -Not ($ekNot -join ' · ')
-    }
+    $ozet = @($sorunlu | Sort-Object @{ Expression = { -not $_.Agir } } | ForEach-Object { T 'saglik_gecmisi.aygit_ozet' $_.Sinif $_.Ad $_.Kod })
+    $ekNot = @(T 'saglik_gecmisi.aygit_not') + $ekNot
+    $dk = $(if ($agirlar.Count -gt 0) { @('UYARI', 'saglik_gecmisi.deger_arizali') } else { @('DIKKAT', 'saglik_gecmisi.deger_sorunlu') })
+    Add-Sonuc -Adim $adim -Durum $dk[0] -Deger (T $dk[1] ($ozet -join '; ')) -Not ($ekNot -join ' · ')
 }
 
 function Invoke-AygitHatalari {

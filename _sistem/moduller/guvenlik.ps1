@@ -6,6 +6,7 @@
 #  istisna turleri. Yerellestirilmis komut ciktisi ayristirilmaz.
 #  Windows PowerShell 5.1 uyumlu. UTF-8 BOM ile kaydedilmelidir.
 #  Giris: Invoke-GuvenlikKontrolu (soru sormaz; -OtoTest ile de calisir)
+#  Metinler: _sistem\dil\guvenlik.<dil>.psd1  (T 'guvenlik.*')
 # =====================================================================
 
 # ---------------------------------------------------------------------
@@ -156,13 +157,21 @@ function Guv-AbsoluteDegeri {
     return 'bilinmiyor'
 }
 
+function Guv-OkunamadiMetni {
+    # "... kesin okunamadi" metni; yonetici degilse "(yonetici izni gerekir)" eki.
+    param([string]$Anahtar)
+    $m = T $Anahtar
+    if (-not (Guv-Yonetici)) { $m += ' (' + (T 'guvenlik.yonetici_izni_gerekir') + ')' }
+    return $m
+}
+
 # ---------------------------------------------------------------------
 #  1) BIOS sifresi  (+ uretici WMI'dan Absolute BIOS ayari toplanir)
 # ---------------------------------------------------------------------
 function Guv-BiosSifresi {
     param([hashtable]$Durum)
-    $adim = 'BIOS şifresi'
-    Write-Bolum 'BIOS şifresi'
+    $adim = T 'guvenlik.adim_bios_sifresi'
+    Write-Bolum $adim
     $uretici = Guv-Uretici
     $u = $uretici.ToUpperInvariant()
     $yonetici = Guv-Yonetici
@@ -183,10 +192,10 @@ function Guv-BiosSifresi {
                     try { $set = ([int]$p.IsSet -eq 1) } catch { }
                     if (-not $set) { continue }
                     $al = $ad.ToLowerInvariant()
-                    if ($al -match 'setup|admin') { $sifreler += 'BIOS yönetici (setup) şifresi' }
-                    elseif ($al -match 'power') { $sifreler += 'Açılış (power-on) şifresi' }
-                    elseif ($al -match 'drive|hdd|disk') { $sifreler += "Disk şifresi ($ad)" }
-                    elseif ($ad) { $sifreler += "BIOS şifresi ($ad)" }
+                    if ($al -match 'setup|admin') { $sifreler += T 'guvenlik.sifre_bios_setup' }
+                    elseif ($al -match 'power') { $sifreler += T 'guvenlik.sifre_acilis_poweron' }
+                    elseif ($al -match 'drive|hdd|disk') { $sifreler += T 'guvenlik.sifre_disk' $ad }
+                    elseif ($ad) { $sifreler += T 'guvenlik.sifre_bios' $ad }
                 }
             }
             $e = Guv-Cim -Sinif 'HP_BIOSEnumeration' -Namespace 'root\HP\InstrumentedBIOS' -ZamanAsimiSn 15
@@ -208,11 +217,11 @@ function Guv-BiosSifresi {
                 elseif ($ps -ne 0) {
                     # Lenovo WMI dagitim kilavuzu: 1 = acilis, 2 = supervisor, 4 = sabit disk sifresi
                     $bilinen = 0
-                    if ($ps -band 2) { $sifreler += 'BIOS yönetici (supervisor) şifresi'; $bilinen = $bilinen -bor 2 }
-                    if ($ps -band 1) { $sifreler += 'Açılış (power-on) şifresi'; $bilinen = $bilinen -bor 1 }
-                    if ($ps -band 4) { $sifreler += 'Disk (HDD) şifresi'; $bilinen = $bilinen -bor 4 }
+                    if ($ps -band 2) { $sifreler += T 'guvenlik.sifre_bios_supervisor'; $bilinen = $bilinen -bor 2 }
+                    if ($ps -band 1) { $sifreler += T 'guvenlik.sifre_acilis_poweron'; $bilinen = $bilinen -bor 1 }
+                    if ($ps -band 4) { $sifreler += T 'guvenlik.sifre_disk_hdd'; $bilinen = $bilinen -bor 4 }
                     $kalan = $ps -band (-bnot $bilinen)
-                    if ($kalan -ne 0) { $belirsiz += "Lenovo şifre durum kodu $ps" }
+                    if ($kalan -ne 0) { $belirsiz += T 'guvenlik.lenovo_kod' $ps }
                 }
             }
             $e = Guv-Cim -Sinif 'Lenovo_BiosSetting' -Namespace 'root\wmi' -ZamanAsimiSn 15
@@ -241,10 +250,10 @@ function Guv-BiosSifresi {
                     if (-not $set) { continue }
                     $ad = Guv-Metin $p.AttributeName
                     $al = $ad.ToLowerInvariant()
-                    if ($al -match 'admin|setup') { $sifreler += 'BIOS yönetici (admin) şifresi' }
-                    elseif ($al -match 'system|poweron') { $sifreler += 'Açılış (system) şifresi' }
-                    elseif ($al -match 'hdd|disk|drive') { $sifreler += "Disk şifresi ($ad)" }
-                    elseif ($ad) { $sifreler += "BIOS şifresi ($ad)" }
+                    if ($al -match 'admin|setup') { $sifreler += T 'guvenlik.sifre_bios_admin' }
+                    elseif ($al -match 'system|poweron') { $sifreler += T 'guvenlik.sifre_acilis_system' }
+                    elseif ($al -match 'hdd|disk|drive') { $sifreler += T 'guvenlik.sifre_disk' $ad }
+                    elseif ($ad) { $sifreler += T 'guvenlik.sifre_bios' $ad }
                 }
             }
             # Yeni Dell modellerinde BIOS'a gomulu WMI saglayicisi (DCM gerekmez)
@@ -259,9 +268,9 @@ function Guv-BiosSifresi {
                         if (-not $set) { continue }
                         $ad = Guv-Metin $p.NameId
                         $al = $ad.ToLowerInvariant()
-                        if ($al -match 'admin') { $sifreler += 'BIOS yönetici (admin) şifresi' }
-                        elseif ($al -match 'system') { $sifreler += 'Açılış (system) şifresi' }
-                        elseif ($ad) { $sifreler += "BIOS şifresi ($ad)" }
+                        if ($al -match 'admin') { $sifreler += T 'guvenlik.sifre_bios_admin' }
+                        elseif ($al -match 'system') { $sifreler += T 'guvenlik.sifre_acilis_system' }
+                        elseif ($ad) { $sifreler += T 'guvenlik.sifre_bios' $ad }
                     }
                 }
             }
@@ -275,25 +284,24 @@ function Guv-BiosSifresi {
         }
     } catch { }
 
-    $okunamadi = "BIOS şifresi bu cihazda otomatik okunamıyor — BIOS'a girip kontrol edin (kontrol listesinde var)"
     if ($sifreler.Count -gt 0) {
         $sifreler = @($sifreler | Select-Object -Unique)
-        Add-Sonuc -Adim $adim -Durum 'UYARI' -Deger ('BIOS şifresi tanımlı: ' + ($sifreler -join ', ')) -Not 'Teslimden önce şifrenin satıcı tarafından kaldırılması gerekir; aksi halde BIOS ayarları değiştirilemez veya cihaz açılışta şifre ister.'
-        Guv-CihazYaz 'BIOS şifresi' ($sifreler -join ', ')
+        Add-Sonuc -Adim $adim -Durum 'UYARI' -Deger (T 'guvenlik.bios_tanimli' ($sifreler -join ', ')) -Not (T 'guvenlik.bios_tanimli_not')
+        Guv-CihazYaz $adim ($sifreler -join ', ')
     } elseif ($belirsiz.Count -gt 0) {
-        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger ('BIOS şifre durumu kesin yorumlanamadı (' + ($belirsiz -join ', ') + ')') -Not "BIOS'a girip şifre ayarlarını kontrol edin."
-        Guv-CihazYaz 'BIOS şifresi' 'belirsiz'
+        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger (T 'guvenlik.bios_belirsiz' ($belirsiz -join ', ')) -Not (T 'guvenlik.bios_belirsiz_not')
+        Guv-CihazYaz $adim (T 'guvenlik.cihaz_belirsiz')
     } elseif ($okundu) {
-        Add-Sonuc -Adim $adim -Durum 'IYI' -Deger 'BIOS şifresi tanımlı değil (üretici bilgisine göre)'
-        Guv-CihazYaz 'BIOS şifresi' 'tanımlı değil'
+        Add-Sonuc -Adim $adim -Durum 'IYI' -Deger (T 'guvenlik.bios_yok')
+        Guv-CihazYaz $adim (T 'guvenlik.cihaz_tanimli_degil')
     } else {
         $not = ''
         if ($u -match '^HP|HEWLETT|LENOVO|DELL|ALIENWARE') {
-            if ($izinEksik -or -not $yonetici) { $not = 'Yönetici yetkisiyle çalıştırılırsa üretici bilgisi okunabilir.' }
-            elseif ($u -match 'DELL|ALIENWARE') { $not = 'Dell cihazlarda bu bilgi için Dell Command | Monitor gerekebilir.' }
+            if ($izinEksik -or -not $yonetici) { $not = T 'guvenlik.not_yonetici_ile' }
+            elseif ($u -match 'DELL|ALIENWARE') { $not = T 'guvenlik.not_dell_dcm' }
         }
-        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger $okunamadi -Not $not
-        Guv-CihazYaz 'BIOS şifresi' 'otomatik okunamadı'
+        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger (T 'guvenlik.bios_okunamadi') -Not $not
+        Guv-CihazYaz $adim (T 'guvenlik.cihaz_otomatik_okunamadi')
     }
 }
 
@@ -309,7 +317,7 @@ function Guv-Absolute {
     # Calisan surecler
     try {
         foreach ($p in @(Get-Process -Name 'rpcnet', 'rpcnetp', 'AbtSvcHost', 'AbtSvcHost_', 'CTESvc' -ErrorAction SilentlyContinue)) {
-            if ($p) { $izler += ('çalışan süreç: ' + $p.ProcessName) }
+            if ($p) { $izler += T 'guvenlik.iz_surec' $p.ProcessName }
         }
     } catch { }
 
@@ -328,7 +336,7 @@ function Guv-Absolute {
                 try {
                     if (-not $bulunan.ContainsKey($f) -and (Test-Path -LiteralPath $y -PathType Leaf -ErrorAction SilentlyContinue)) {
                         $bulunan[$f] = $true
-                        $izler += ('dosya: ' + (Split-Path -Leaf $d) + '\' + $f)
+                        $izler += T 'guvenlik.iz_dosya' ((Split-Path -Leaf $d) + '\' + $f)
                     }
                 } catch { }
             }
@@ -339,7 +347,7 @@ function Guv-Absolute {
     try {
         foreach ($s in (Guv-RegAltAnahtarlar 'SYSTEM\CurrentControlSet\Services')) {
             $sl = ([string]$s).ToLowerInvariant()
-            if ($sl -match '^(rpcnet|rpcnetp|ctesvc|abtsvchost_?|absolute.*)$') { $izler += ('hizmet: ' + $s) }
+            if ($sl -match '^(rpcnet|rpcnetp|ctesvc|abtsvchost_?|absolute.*)$') { $izler += T 'guvenlik.iz_hizmet' ([string]$s) }
         }
     } catch { }
 
@@ -348,12 +356,13 @@ function Guv-Absolute {
         $pfler = @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:ProgramW6432) | Where-Object { $_ } | Select-Object -Unique
         foreach ($pf in $pfler) {
             $y = Join-Path $pf 'Absolute Software'
-            if (Test-Path -LiteralPath $y -PathType Container -ErrorAction SilentlyContinue) { $izler += ('klasör: ' + $y) }
+            if (Test-Path -LiteralPath $y -PathType Container -ErrorAction SilentlyContinue) { $izler += T 'guvenlik.iz_klasor' $y }
         }
     } catch { }
     $izler = @($izler | Select-Object -Unique)
 
     # BIOS ayari (uretici WMI; adim 1'de toplandi)
+    $etBiosAyari = T 'guvenlik.bios_ayari'
     $biosEtkin = @(); $biosKalici = @(); $biosKapali = @(); $biosPasif = @(); $biosDiger = @()
     foreach ($b in @($Durum.BiosAbsolute)) {
         if (-not $b) { continue }
@@ -366,34 +375,34 @@ function Guv-Absolute {
             'bilinmiyor' { $biosDiger += $etiket }
         }
     }
-    foreach ($b in @($Durum.BiosAbsolute)) { if ($b) { Write-Satir 'BIOS ayarı' "$($b.Ad): $($b.Deger)" } }
+    foreach ($b in @($Durum.BiosAbsolute)) { if ($b) { Write-Satir $etBiosAyari "$($b.Ad): $($b.Deger)" } }
 
     $bulgu = @(); $notlar = @()
-    if ($izler.Count -gt 0) { $bulgu += 'Absolute (Computrace) izleme yazılımı izi bulundu'; $notlar += ('Bulunan: ' + ($izler -join ', ')) }
-    if ($biosEtkin.Count -gt 0) { $bulgu += "BIOS'ta Absolute kalıcılık modülü etkin"; $notlar += ('BIOS: ' + ($biosEtkin -join ', ')) }
+    if ($izler.Count -gt 0) { $bulgu += T 'guvenlik.abs_iz_bulundu'; $notlar += T 'guvenlik.abs_bulunan' ($izler -join ', ') }
+    if ($biosEtkin.Count -gt 0) { $bulgu += T 'guvenlik.abs_bios_etkin'; $notlar += ('BIOS: ' + ($biosEtkin -join ', ')) }
 
     if ($bulgu.Count -gt 0) {
-        $notlar += 'Cihaz bir kuruluş tarafından izleniyor veya izlenmiş olabilir; satıcıdan cihazın Absolute hesabından çıkarıldığını belgeleyen bilgi istenebilir.'
+        $notlar += T 'guvenlik.abs_izleniyor_not'
         Add-Sonuc -Adim $adim -Durum 'UYARI' -Deger ($bulgu -join ' · ') -Not ($notlar -join ' · ')
-        Guv-CihazYaz 'Absolute/Computrace' ($bulgu -join ' · ')
+        Guv-CihazYaz $adim ($bulgu -join ' · ')
         return
     }
 
-    $sabitNot = 'BIOS seviyesinde tam kesinlik yoktur.'
+    $sabitNot = T 'guvenlik.abs_sabit_not'
     if ($biosKalici.Count -gt 0) {
-        Add-Sonuc -Adim $adim -Durum 'IYI' -Deger "Absolute izi bulunamadı; BIOS'ta kalıcı olarak kapatılmış" -Not ($biosKalici -join ', ')
-        Guv-CihazYaz 'Absolute/Computrace' 'iz yok; BIOS''ta kalıcı kapalı'
+        Add-Sonuc -Adim $adim -Durum 'IYI' -Deger (T 'guvenlik.abs_kalici_kapali') -Not ($biosKalici -join ', ')
+        Guv-CihazYaz $adim (T 'guvenlik.cihaz_abs_kalici')
     } elseif ($biosKapali.Count -gt 0) {
-        Add-Sonuc -Adim $adim -Durum 'IYI' -Deger "Absolute izi bulunamadı; BIOS'ta modül kapalı" -Not (($biosKapali -join ', ') + ' · ' + $sabitNot)
-        Guv-CihazYaz 'Absolute/Computrace' 'iz yok; BIOS''ta kapalı'
+        Add-Sonuc -Adim $adim -Durum 'IYI' -Deger (T 'guvenlik.abs_kapali') -Not (($biosKapali -join ', ') + ' · ' + $sabitNot)
+        Guv-CihazYaz $adim (T 'guvenlik.cihaz_abs_kapali')
     } elseif ($biosPasif.Count -gt 0) {
-        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger "Absolute izi bulunamadı; BIOS'taki modül etkin değil (ileride etkinleştirilebilir)" -Not (($biosPasif -join ', ') + ' · ' + $sabitNot)
-        Guv-CihazYaz 'Absolute/Computrace' 'iz yok; BIOS''ta etkin değil'
+        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger (T 'guvenlik.abs_pasif') -Not (($biosPasif -join ', ') + ' · ' + $sabitNot)
+        Guv-CihazYaz $adim (T 'guvenlik.cihaz_abs_pasif')
     } else {
         $n = $sabitNot
-        if ($biosDiger.Count -gt 0) { $n = ('BIOS ayarı: ' + ($biosDiger -join ', ') + ' · ' + $sabitNot) }
-        Add-Sonuc -Adim $adim -Durum 'IYI' -Deger 'Absolute izi bulunamadı' -Not $n
-        Guv-CihazYaz 'Absolute/Computrace' 'iz bulunamadı'
+        if ($biosDiger.Count -gt 0) { $n = ($etBiosAyari + ': ' + ($biosDiger -join ', ') + ' · ' + $sabitNot) }
+        Add-Sonuc -Adim $adim -Durum 'IYI' -Deger (T 'guvenlik.abs_yok') -Not $n
+        Guv-CihazYaz $adim (T 'guvenlik.cihaz_iz_bulunamadi')
     }
 }
 
@@ -401,8 +410,8 @@ function Guv-Absolute {
 #  3) Kurumsal kayit (Autopilot / MDM / Entra ID / domain)
 # ---------------------------------------------------------------------
 function Guv-KurumsalKayit {
-    $adim = 'Kurumsal kayıt'
-    Write-Bolum 'Kurumsal kayıt'
+    $adim = T 'guvenlik.adim_kurumsal'
+    Write-Bolum $adim
     $uyari = @(); $dikkat = @(); $bilgi = @()
 
     # Autopilot (yerel onbellek)
@@ -411,8 +420,8 @@ function Guv-KurumsalKayit {
         $dom = Guv-Metin (Guv-Reg $ap 'CloudAssignedTenantDomain')
         $tid = Guv-Metin (Guv-Reg $ap 'CloudAssignedTenantId')
         if ($tid -match '^[{(]?0{8}-0{4}-0{4}-0{4}-0{12}[)}]?$') { $tid = '' }
-        if ($dom) { $uyari += "Autopilot kaydı: $dom" }
-        elseif ($tid) { $uyari += "Autopilot kaydı (kuruluş kimliği: $tid)" }
+        if ($dom) { $uyari += T 'guvenlik.autopilot_kaydi' $dom }
+        elseif ($tid) { $uyari += T 'guvenlik.autopilot_kimlik' $tid }
     } catch { }
 
     # MDM kayitlari
@@ -437,14 +446,14 @@ function Guv-KurumsalKayit {
                 if ($pl -eq 'ms dm server') { $etiket = ($etiket + ' (Intune/MDM)').Trim() }
                 elseif ($pl -match 'sccm') { $etiket = ($etiket + ' (Configuration Manager)').Trim() }
                 elseif ($prov) { $etiket = ($etiket + " ($prov)").Trim() }
-                if (-not $etiket) { $etiket = 'kuruluş belirtilmemiş' }
+                if (-not $etiket) { $etiket = T 'guvenlik.kurulus_belirtilmemis' }
                 $mdmAlan += $etiket
             } else {
-                $bilgi += "Tanımlanamayan yönetim kaydı: $prov"
+                $bilgi += T 'guvenlik.tanimlanamayan_kayit' $prov
             }
         }
         $mdmAlan = @($mdmAlan | Select-Object -Unique)
-        if ($mdmAlan.Count -gt 0) { $uyari += ('Cihaz yönetim (MDM) kaydı var: ' + ($mdmAlan -join ', ')) }
+        if ($mdmAlan.Count -gt 0) { $uyari += T 'guvenlik.mdm_var' ($mdmAlan -join ', ') }
     } catch { }
 
     # Entra ID (Azure AD) katilimi
@@ -461,11 +470,11 @@ function Guv-KurumsalKayit {
                 if (-not $et -and $tid) {
                     $et = Guv-Metin (Guv-Reg ('HKLM:\' + $kok + '\TenantInfo\' + $tid) 'DisplayName')
                 }
-                if (-not $et -and $tid) { $et = "kuruluş kimliği: $tid" }
-                if ($mail) { Write-Satir 'Entra ID hesabı' (Guv-Maskele $mail) }
+                if (-not $et -and $tid) { $et = T 'guvenlik.kurulus_kimligi' $tid }
+                if ($mail) { Write-Satir (T 'guvenlik.entra_hesabi') (Guv-Maskele $mail) }
                 if ($et) { $etiketler += $et }
             }
-            $metin = 'Cihaz Entra ID (Azure AD) kuruluşuna katılmış'
+            $metin = T 'guvenlik.entra_katilmis'
             $etiketler = @($etiketler | Select-Object -Unique)
             if ($etiketler.Count -gt 0) { $metin += ': ' + ($etiketler -join ', ') }
             $dikkat += $metin
@@ -477,40 +486,61 @@ function Guv-KurumsalKayit {
         $cs = Get-CimGuvenli 'Win32_ComputerSystem' | Select-Object -First 1
         if ($cs -and $cs.PartOfDomain -eq $true) {
             $d = Guv-Metin $cs.Domain
-            $dikkat += ('Cihaz bir etki alanına (domain) bağlı' + $(if ($d) { ": $d" } else { '' }))
+            $dikkat += ((T 'guvenlik.domain_bagli') + $(if ($d) { ": $d" } else { '' }))
         }
     } catch { }
 
-    $sabitNot = 'Autopilot kaydı bulutta tutulur; bu kontrol yalnızca yerel izleri görür.'
+    $sabitNot = T 'guvenlik.kurumsal_sabit_not'
     if ($uyari.Count -gt 0) {
         $n = @()
         if ($dikkat.Count -gt 0) { $n += ($dikkat -join ' · ') }
-        $n += 'Kurumsal kayıtlı cihazlar sıfırlamadan sonra kuruluş hesabı isteyebilir; kaydın kuruluş tarafından silinmesi gerekir.'
+        $n += T 'guvenlik.kurumsal_uyari_not'
         $n += $sabitNot
         Add-Sonuc -Adim $adim -Durum 'UYARI' -Deger ($uyari -join ' · ') -Not ($n -join ' · ')
-        Guv-CihazYaz 'Kurumsal kayıt' (($uyari + $dikkat) -join ' · ')
+        Guv-CihazYaz $adim (($uyari + $dikkat) -join ' · ')
     } elseif ($dikkat.Count -gt 0) {
-        Add-Sonuc -Adim $adim -Durum 'DIKKAT' -Deger ($dikkat -join ' · ') -Not ('Teslimden önce cihazın kuruluştan çıkarılıp sıfırlanması gerekir. ' + $sabitNot)
-        Guv-CihazYaz 'Kurumsal kayıt' ($dikkat -join ' · ')
+        Add-Sonuc -Adim $adim -Durum 'DIKKAT' -Deger ($dikkat -join ' · ') -Not ((T 'guvenlik.kurumsal_dikkat_not') + ' ' + $sabitNot)
+        Guv-CihazYaz $adim ($dikkat -join ' · ')
     } else {
         $n = $sabitNot
         if ($bilgi.Count -gt 0) { $n = (($bilgi | Select-Object -Unique) -join ' · ') + ' · ' + $sabitNot }
-        Add-Sonuc -Adim $adim -Durum 'IYI' -Deger 'Yerel kurumsal kayıt izi bulunamadı (Autopilot, MDM, Entra ID, domain)' -Not $n
-        Guv-CihazYaz 'Kurumsal kayıt' 'iz bulunamadı'
+        Add-Sonuc -Adim $adim -Durum 'IYI' -Deger (T 'guvenlik.kurumsal_yok') -Not $n
+        Guv-CihazYaz $adim (T 'guvenlik.cihaz_iz_bulunamadi')
     }
 }
 
 # ---------------------------------------------------------------------
 #  4) BitLocker / cihaz sifrelemesi
 # ---------------------------------------------------------------------
+function Guv-BitLockerSonuc {
+    # Iki okuma yolunun (WMI / kabuk ozelligi) ortak sonuc satirlari.
+    # Tur: 'sifresiz' | 'sifreli' | 'cozuluyor';  Ek: sifreli durum icin ek anahtar ('' | 'guvenlik.bl_suruyor' | 'guvenlik.bl_duraklatilmis')
+    param([string]$Tur, [string]$Surucu = '', [string]$EkAnahtar = '')
+    $adim = 'BitLocker'
+    switch ($Tur) {
+        'sifresiz' {
+            Add-Sonuc -Adim $adim -Durum 'IYI' -Deger (T 'guvenlik.bl_sifresiz' $Surucu)
+            Guv-CihazYaz $adim (T 'guvenlik.cihaz_kapali')
+        }
+        'sifreli' {
+            $ek = ''
+            if ($EkAnahtar) { $ek = ' (' + (T $EkAnahtar) + ')' }
+            Add-Sonuc -Adim $adim -Durum 'DIKKAT' -Deger ((T 'guvenlik.bl_sifreli') + $ek) -Not (T 'guvenlik.bl_sifreli_not')
+            Guv-CihazYaz $adim ((T 'guvenlik.cihaz_acik') + $ek)
+        }
+        'cozuluyor' {
+            Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger (T 'guvenlik.bl_cozuluyor')
+            Guv-CihazYaz $adim (T 'guvenlik.cihaz_bl_cozuluyor')
+        }
+    }
+}
+
 function Guv-BitLocker {
     $adim = 'BitLocker'
-    Write-Bolum 'BitLocker / Cihaz şifrelemesi'
+    Write-Bolum (T 'guvenlik.bolum_bitlocker')
     $sd = $env:SystemDrive
     if (-not $sd -or $sd -notmatch '^[A-Za-z]:$') { $sd = 'C:' }
     $sd = $sd.ToUpperInvariant()
-    $sifreliDeger = 'Sistem diski şifreli (BitLocker)'
-    $sifreliNot = 'Kurtarma anahtarı satıcının Microsoft/kuruluş hesabında olabilir; teslimden önce şifrelemenin kapatılması veya cihazın sıfırlanması gerekir.'
 
     # Yonetici: Win32_EncryptableVolume (sayisal alanlar)
     if (Guv-Yonetici) {
@@ -522,25 +552,22 @@ function Guv-BitLocker {
             try { if ($null -ne $v.ConversionStatus) { $conv = [int]$v.ConversionStatus } } catch { }
             if ($null -ne $prot -or $null -ne $conv) {
                 if ($conv -eq 0 -and $prot -ne 1) {
-                    Add-Sonuc -Adim $adim -Durum 'IYI' -Deger "Sistem diski ($sd) şifreli değil"
-                    Guv-CihazYaz 'BitLocker' 'kapalı'
+                    Guv-BitLockerSonuc -Tur 'sifresiz' -Surucu $sd
                     return
                 }
                 if ($prot -eq 1) {
                     $ek = ''
-                    if ($conv -eq 2) { $ek = ' (şifreleme sürüyor)' } elseif ($conv -eq 4) { $ek = ' (şifreleme duraklatılmış)' }
-                    Add-Sonuc -Adim $adim -Durum 'DIKKAT' -Deger ($sifreliDeger + $ek) -Not $sifreliNot
-                    Guv-CihazYaz 'BitLocker' ('açık' + $ek)
+                    if ($conv -eq 2) { $ek = 'guvenlik.bl_suruyor' } elseif ($conv -eq 4) { $ek = 'guvenlik.bl_duraklatilmis' }
+                    Guv-BitLockerSonuc -Tur 'sifreli' -EkAnahtar $ek
                     return
                 }
                 if ($conv -in 1, 2, 4 -and $prot -eq 0) {
-                    Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger "Sistem diski şifreli, ancak koruma kapalı/askıda" -Not 'Bu durumda kurtarma anahtarı istenmez; teslimden önce şifrelemenin tamamen kapatılması veya cihazın sıfırlanması önerilir.'
-                    Guv-CihazYaz 'BitLocker' 'şifreli, koruma kapalı'
+                    Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger (T 'guvenlik.bl_koruma_kapali') -Not (T 'guvenlik.bl_koruma_kapali_not')
+                    Guv-CihazYaz $adim (T 'guvenlik.cihaz_bl_koruma_kapali')
                     return
                 }
                 if ($conv -in 3, 5) {
-                    Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger 'Sistem diskinin şifresi çözülüyor (BitLocker kapatılıyor)'
-                    Guv-CihazYaz 'BitLocker' 'şifre çözülüyor'
+                    Guv-BitLockerSonuc -Tur 'cozuluyor'
                     return
                 }
             }
@@ -568,32 +595,27 @@ function Guv-BitLocker {
 
     switch ($deger) {
         2 {
-            Add-Sonuc -Adim $adim -Durum 'IYI' -Deger "Sistem diski ($sd) şifreli değil"
-            Guv-CihazYaz 'BitLocker' 'kapalı'
+            Guv-BitLockerSonuc -Tur 'sifresiz' -Surucu $sd
             return
         }
         { $_ -in 1, 3, 6 } {
             $ek = ''
-            if ($deger -eq 3) { $ek = ' (şifreleme sürüyor)' }
-            Add-Sonuc -Adim $adim -Durum 'DIKKAT' -Deger ($sifreliDeger + $ek) -Not $sifreliNot
-            Guv-CihazYaz 'BitLocker' ('açık' + $ek)
+            if ($deger -eq 3) { $ek = 'guvenlik.bl_suruyor' }
+            Guv-BitLockerSonuc -Tur 'sifreli' -EkAnahtar $ek
             return
         }
         5 {
-            Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger 'Sistem diski şifreli, ancak BitLocker koruması askıda' -Not 'Teslimden önce şifrelemenin tamamen kapatılması veya cihazın sıfırlanması önerilir.'
-            Guv-CihazYaz 'BitLocker' 'şifreli, koruma askıda'
+            Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger (T 'guvenlik.bl_askida') -Not (T 'guvenlik.bl_askida_not')
+            Guv-CihazYaz $adim (T 'guvenlik.cihaz_bl_askida')
             return
         }
         4 {
-            Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger 'Sistem diskinin şifresi çözülüyor (BitLocker kapatılıyor)'
-            Guv-CihazYaz 'BitLocker' 'şifre çözülüyor'
+            Guv-BitLockerSonuc -Tur 'cozuluyor'
             return
         }
     }
-    $okMetin = 'Disk şifreleme durumu kesin okunamadı (yönetici izni gerekir)'
-    if (Guv-Yonetici) { $okMetin = 'Disk şifreleme durumu kesin okunamadı' }
-    Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger $okMetin -Not 'Ayarlar > Gizlilik ve güvenlik > Cihaz şifrelemesi veya BitLocker sayfasından da bakılabilir.'
-    Guv-CihazYaz 'BitLocker' 'okunamadı'
+    Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger (Guv-OkunamadiMetni 'guvenlik.bl_okunamadi') -Not (T 'guvenlik.bl_okunamadi_not')
+    Guv-CihazYaz $adim (T 'guvenlik.cihaz_okunamadi')
 }
 
 # ---------------------------------------------------------------------
@@ -602,7 +624,8 @@ function Guv-BitLocker {
 function Guv-Tpm {
     $adim = 'TPM'
     Write-Bolum 'TPM'
-    $dikkatMetin = 'TPM kapalı/yok (Windows 11 için gerekli)'
+    $dikkatMetin = T 'guvenlik.tpm_dikkat'
+    $etSurum = T 'guvenlik.tpm_surumu'
 
     if (Guv-Yonetici) {
         $r = Guv-Cim -Sinif 'Win32_Tpm' -Namespace 'root\CIMV2\Security\MicrosoftTpm' -ZamanAsimiSn 15
@@ -615,21 +638,21 @@ function Guv-Tpm {
             try { $surum = ((Guv-Metin $t.SpecVersion) -split ',')[0].Trim() } catch { }
             $uret = ''
             try { $uret = Guv-Metin $t.ManufacturerIdTxt } catch { }
-            if ($surum) { Write-Satir 'TPM sürümü' $surum }
-            if ($uret) { Write-Satir 'TPM üreticisi' $uret }
+            if ($surum) { Write-Satir $etSurum $surum }
+            if ($uret) { Write-Satir (T 'guvenlik.tpm_ureticisi') $uret }
             $ver = ConvertTo-Sayi $surum
             if ($acik -eq $true -and $aktif -ne $false) {
                 if ($null -ne $ver -and $ver -lt 2) {
-                    Add-Sonuc -Adim $adim -Durum 'DIKKAT' -Deger "TPM $surum etkin (Windows 11 için TPM 2.0 gerekir)"
+                    Add-Sonuc -Adim $adim -Durum 'DIKKAT' -Deger (T 'guvenlik.tpm_eski' $surum)
                 } else {
-                    Add-Sonuc -Adim $adim -Durum 'IYI' -Deger ('TPM ' + $(if ($surum) { "$surum " } else { '' }) + 'mevcut ve etkin')
+                    Add-Sonuc -Adim $adim -Durum 'IYI' -Deger $(if ($surum) { T 'guvenlik.tpm_etkin_surum' $surum } else { T 'guvenlik.tpm_etkin' })
                 }
-                Guv-CihazYaz 'TPM' ($(if ($surum) { $surum } else { 'var' }) + ', etkin')
+                Guv-CihazYaz $adim (T 'guvenlik.cihaz_tpm_etkin' $(if ($surum) { $surum } else { T 'guvenlik.cihaz_tpm_var' }))
                 return
             }
             if ($acik -eq $false -or $aktif -eq $false) {
-                Add-Sonuc -Adim $adim -Durum 'DIKKAT' -Deger $dikkatMetin -Not "TPM donanımı var ancak etkin değil; BIOS'tan açılabilir."
-                Guv-CihazYaz 'TPM' 'var, etkin değil'
+                Add-Sonuc -Adim $adim -Durum 'DIKKAT' -Deger $dikkatMetin -Not (T 'guvenlik.tpm_pasif_not')
+                Guv-CihazYaz $adim (T 'guvenlik.cihaz_tpm_pasif')
                 return
             }
         } elseif (-not $r.Hata) {
@@ -642,8 +665,8 @@ function Guv-Tpm {
                 }
             } catch { }
             if (-not $pnpVar) {
-                Add-Sonuc -Adim $adim -Durum 'DIKKAT' -Deger $dikkatMetin -Not "BIOS'ta TPM (Intel PTT / AMD fTPM) kapatılmış olabilir."
-                Guv-CihazYaz 'TPM' 'algılanmadı'
+                Add-Sonuc -Adim $adim -Durum 'DIKKAT' -Deger $dikkatMetin -Not (T 'guvenlik.tpm_yok_not')
+                Guv-CihazYaz $adim (T 'guvenlik.cihaz_algilanmadi')
                 return
             }
         }
@@ -664,21 +687,19 @@ function Guv-Tpm {
         }
     }
     if ($bulunan -and $bulunan.Hata -eq 0) {
-        Write-Satir 'TPM sürümü' $bulunan.Surum
+        Write-Satir $etSurum $bulunan.Surum
         if ($bulunan.Surum -eq '2.0') {
-            Add-Sonuc -Adim $adim -Durum 'IYI' -Deger 'TPM 2.0 algılandı ve çalışıyor'
+            Add-Sonuc -Adim $adim -Durum 'IYI' -Deger (T 'guvenlik.tpm20_calisiyor')
         } else {
-            Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger 'TPM 1.2 algılandı (Windows 11 için TPM 2.0 gerekir)'
+            Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger (T 'guvenlik.tpm12')
         }
-        Guv-CihazYaz 'TPM' ($bulunan.Surum + ', çalışıyor')
+        Guv-CihazYaz $adim (T 'guvenlik.cihaz_tpm_calisiyor' $bulunan.Surum)
     } elseif ($bulunan) {
-        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger "TPM $($bulunan.Surum) algılandı, ancak aygıt durumu sorunlu görünüyor" -Not 'Yönetici yetkisiyle tekrar çalıştırılarak doğrulanabilir.'
-        Guv-CihazYaz 'TPM' ($bulunan.Surum + ', durum belirsiz')
+        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger (T 'guvenlik.tpm_sorunlu' $bulunan.Surum) -Not (T 'guvenlik.tpm_sorunlu_not')
+        Guv-CihazYaz $adim (T 'guvenlik.cihaz_tpm_belirsiz' $bulunan.Surum)
     } else {
-        $okMetin = 'TPM durumu kesin okunamadı (yönetici izni gerekir)'
-        if (Guv-Yonetici) { $okMetin = 'TPM durumu kesin okunamadı' }
-        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger $okMetin -Not "TPM algılanmadıysa BIOS'ta kapalı olabilir; tpm.msc ile de bakılabilir."
-        Guv-CihazYaz 'TPM' 'okunamadı'
+        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger (Guv-OkunamadiMetni 'guvenlik.tpm_okunamadi') -Not (T 'guvenlik.tpm_okunamadi_not')
+        Guv-CihazYaz $adim (T 'guvenlik.cihaz_okunamadi')
     }
 }
 
@@ -691,8 +712,6 @@ function Guv-SecureBoot {
     # Ürün yazilimi turu: 1 = Legacy BIOS, 2 = UEFI (kayit defteri, yonetici gerekmez)
     $fw = $null
     try { $v = Guv-Reg 'HKLM:\SYSTEM\CurrentControlSet\Control' 'PEFirmwareType'; if ($null -ne $v) { $fw = [int]$v } } catch { }
-    $legacyMetin = 'Legacy BIOS modu (Secure Boot kullanılamaz)'
-    $legacyNot = 'Arıza değildir; Windows 11 için UEFI modu ve Secure Boot desteği gerekir.'
 
     $durum = ''   # 'acik' / 'kapali' / 'legacy' / '' (bilinmiyor)
     if (Guv-Yonetici) {
@@ -716,17 +735,17 @@ function Guv-SecureBoot {
     if ($fw -eq 1 -and $durum -ne 'acik') { $durum = 'legacy' }
 
     if ($durum -eq 'legacy') {
-        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger $legacyMetin -Not $legacyNot
-        Guv-CihazYaz 'Secure Boot' 'Legacy BIOS'
+        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger (T 'guvenlik.sb_legacy') -Not (T 'guvenlik.sb_legacy_not')
+        Guv-CihazYaz $adim 'Legacy BIOS'
     } elseif ($durum -eq 'acik') {
-        Add-Sonuc -Adim $adim -Durum 'IYI' -Deger 'Secure Boot açık (UEFI)'
-        Guv-CihazYaz 'Secure Boot' 'açık'
+        Add-Sonuc -Adim $adim -Durum 'IYI' -Deger (T 'guvenlik.sb_acik')
+        Guv-CihazYaz $adim (T 'guvenlik.cihaz_acik')
     } elseif ($durum -eq 'kapali') {
-        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger 'Secure Boot kapalı (UEFI)' -Not "Arıza değildir; BIOS'tan açılabilir. Windows 11 için Secure Boot desteği gerekir."
-        Guv-CihazYaz 'Secure Boot' 'kapalı'
+        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger (T 'guvenlik.sb_kapali') -Not (T 'guvenlik.sb_kapali_not')
+        Guv-CihazYaz $adim (T 'guvenlik.cihaz_kapali')
     } else {
-        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger 'Secure Boot durumu okunamadı'
-        Guv-CihazYaz 'Secure Boot' 'okunamadı'
+        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger (T 'guvenlik.sb_okunamadi')
+        Guv-CihazYaz $adim (T 'guvenlik.cihaz_okunamadi')
     }
 }
 
@@ -737,12 +756,12 @@ function Invoke-GuvenlikKontrolu {
     $ErrorActionPreference = 'Stop'
     $durum = @{ BiosAbsolute = @() }
     $kontroller = @(
-        @{ Adim = 'BIOS şifresi';        Blok = { Guv-BiosSifresi -Durum $durum } },
-        @{ Adim = 'Absolute/Computrace'; Blok = { Guv-Absolute -Durum $durum } },
-        @{ Adim = 'Kurumsal kayıt';      Blok = { Guv-KurumsalKayit } },
-        @{ Adim = 'BitLocker';           Blok = { Guv-BitLocker } },
-        @{ Adim = 'TPM';                 Blok = { Guv-Tpm } },
-        @{ Adim = 'Secure Boot';         Blok = { Guv-SecureBoot } }
+        @{ Adim = (T 'guvenlik.adim_bios_sifresi'); Blok = { Guv-BiosSifresi -Durum $durum } },
+        @{ Adim = 'Absolute/Computrace';            Blok = { Guv-Absolute -Durum $durum } },
+        @{ Adim = (T 'guvenlik.adim_kurumsal');     Blok = { Guv-KurumsalKayit } },
+        @{ Adim = 'BitLocker';                      Blok = { Guv-BitLocker } },
+        @{ Adim = 'TPM';                            Blok = { Guv-Tpm } },
+        @{ Adim = 'Secure Boot';                    Blok = { Guv-SecureBoot } }
     )
     foreach ($k in $kontroller) {
         try {
@@ -750,7 +769,7 @@ function Invoke-GuvenlikKontrolu {
         } catch [System.Management.Automation.PipelineStoppedException] {
             throw
         } catch {
-            try { Add-Sonuc -Adim $k.Adim -Durum 'BILGI' -Deger ($k.Adim + ': kontrol tamamlanamadı') -Not (Get-KisaHata $_) } catch { }
+            try { Add-Sonuc -Adim $k.Adim -Durum 'BILGI' -Deger (T 'guvenlik.tamamlanamadi' $k.Adim) -Not (Get-KisaHata $_) } catch { }
         }
     }
 }

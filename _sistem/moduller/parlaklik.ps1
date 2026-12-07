@@ -68,9 +68,9 @@ function Invoke-ParlaklikTaramasi {
     $degisimGoruldu = $false
     $okunabildi = $false
     try {
-        Write-Renkli '    Parlaklık:' 'DarkGray' -AyniSatir
+        Write-Renkli ('    ' + (T 'parlaklik.tarama_etiket')) 'DarkGray' -AyniSatir
         foreach ($s in $adimlar) {
-            Write-Renkli (" %$s") 'White' -AyniSatir
+            Write-Renkli (' ' + (T 'parlaklik.yuzde' ([string]$s))) 'White' -AyniSatir
             if (Set-ParlaklikSeviyesi -Yontem $Bilgi.Yontem -Seviye $s) {
                 $ayarlandi++
                 Start-Sleep -Milliseconds 300
@@ -78,7 +78,7 @@ function Invoke-ParlaklikTaramasi {
                 if ($null -ne $oku) { $okunabildi = $true; if ($oku -ne $ozgun) { $degisimGoruldu = $true } }
                 Start-Sleep -Milliseconds 900
             } else {
-                Write-Renkli '(ayarlanamadı)' 'DarkGray' -AyniSatir
+                Write-Renkli (T 'parlaklik.ayarlanamadi') 'DarkGray' -AyniSatir
                 Start-Sleep -Milliseconds 200
             }
         }
@@ -101,39 +101,36 @@ function Invoke-ParlaklikTaramasi {
 }
 
 function Invoke-ParlaklikTesti {
-    # Adim: 'Ekran parlaklığı'. -TestTarama yalnizca gelistirme icindir (otomatik modda taramayi calistirir).
+    # Adim: T 'parlaklik.adim'. -TestTarama yalnizca gelistirme icindir (otomatik modda taramayi calistirir).
     param([switch]$TestTarama)
-    $adim = 'Ekran parlaklığı'
-    $elleMesaj = 'Parlaklık bu cihazda yazılımla değiştirilemiyor; klavyedeki parlaklık tuşlarıyla elle deneyin'
+    $adim = T 'parlaklik.adim'
+    $elleMesaj = T 'parlaklik.elle'
     $bilgi = $null
     try { $bilgi = Get-ParlaklikBilgisi } catch { $bilgi = $null }
 
     if ($global:TT.Otomatik) {
         if (-not $bilgi) { Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger $elleMesaj; return }
         if (-not $TestTarama) {
-            Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger "Parlaklık yazılımla ayarlanabiliyor (şu an %$($bilgi.Mevcut)); görsel kontrol etkileşimli modda yapılır"
+            Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger (T 'parlaklik.oto_ayarlanabiliyor' ([string]$bilgi.Mevcut))
             return
         }
         $t = Invoke-ParlaklikTaramasi -Bilgi $bilgi
-        $g = $(if ($t.GeriYuklendi) { "eski seviyeye (%$($t.Ozgun)) döndürüldü" } else { "eski seviyeye (%$($t.Ozgun)) döndürülemedi" })
-        if ($t.Basarili) { Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger "Parlaklık yazılımla değiştirildi ve $g" }
-        else { Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger "Parlaklık yazılımla değiştirilemedi; $g" }
+        $g = T $(if ($t.GeriYuklendi) { 'parlaklik.geri_tamam' } else { 'parlaklik.geri_hata' }) ([string]$t.Ozgun)
+        Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger (T $(if ($t.Basarili) { 'parlaklik.tarama_basarili' } else { 'parlaklik.tarama_basarisiz' }) $g)
         return
     }
 
     $tarandi = $false
     if ($bilgi) {
-        Write-Satir 'Şu anki parlaklık' ("%" + $bilgi.Mevcut)
+        Write-Satir (T 'parlaklik.simdiki') (T 'parlaklik.yuzde' ([string]$bilgi.Mevcut))
         Write-Host ''
-        Write-Talimat @(
-            'Ekrana bak: parlaklık en düşükten en yükseğe değişecek; titreme, renk değişimi veya bir seviyede sönme olursa not et.',
-            'Test yaklaşık 8 saniye sürer; sonunda parlaklık eski seviyesine döner.')
-        Wait-Enter 'Hazır olunca Enter''a bas...'
+        Write-Talimat @((T 'parlaklik.talimat_tarama1'), (T 'parlaklik.talimat_tarama2'))
+        Wait-Enter (T 'parlaklik.hazir')
         $t = Invoke-ParlaklikTaramasi -Bilgi $bilgi
         if ($t.Basarili) {
             $tarandi = $true
-            if ($t.GeriYuklendi) { Write-Not "Parlaklık eski seviyesine (%$($t.Ozgun)) döndürüldü." }
-            else { Write-Rozet 'BILGI' "Parlaklık eski seviyesine (%$($t.Ozgun)) döndürülemedi; klavyedeki tuşlarla ayarlayabilirsin." }
+            if ($t.GeriYuklendi) { Write-Not (T 'parlaklik.geri_tamam_not' ([string]$t.Ozgun)) }
+            else { Write-Rozet 'BILGI' (T 'parlaklik.geri_hata_not' ([string]$t.Ozgun)) }
         } else {
             Write-Rozet 'BILGI' $elleMesaj
         }
@@ -142,21 +139,19 @@ function Invoke-ParlaklikTesti {
     }
 
     Write-Host ''
-    Write-Talimat @(
-        'Klavyedeki parlaklık tuşlarını (genelde Fn + güneş simgeli tuşlar) birkaç kez dene; parlaklık her basışta değişmeli.',
-        'En düşük ve en yüksek seviyede titreme, renk kayması veya ekranın sönmesi olmamalı.')
-    $c = Read-EH 'Parlaklık her seviyede düzgün değişti mi?'
+    Write-Talimat @((T 'parlaklik.talimat_tus1'), (T 'parlaklik.talimat_tus2'))
+    $c = Read-EH (T 'parlaklik.soru')
     switch ($c) {
         'E' {
-            if ($tarandi) { Add-Sonuc -Adim $adim -Durum 'IYI' -Deger 'Parlaklık her seviyede düzgün değişti' }
-            else { Add-Sonuc -Adim $adim -Durum 'IYI' -Deger 'Parlaklık tuşlarla düzgün değişti (yazılımla ayarlanamıyor)' }
+            if ($tarandi) { Add-Sonuc -Adim $adim -Durum 'IYI' -Deger (T 'parlaklik.iyi_tarama') }
+            else { Add-Sonuc -Adim $adim -Durum 'IYI' -Deger (T 'parlaklik.iyi_tus') }
         }
         'H' {
-            $not = Read-Metin 'Kısa not (ne gözlendi?)'
-            Add-Sonuc -Adim $adim -Durum 'UYARI' -Deger 'Parlaklık değişiminde sorun bildirildi' -Not $not
+            $not = Read-Metin (T 'parlaklik.not_soru')
+            Add-Sonuc -Adim $adim -Durum 'UYARI' -Deger (T 'parlaklik.uyari') -Not $not
         }
         default {
-            if ($tarandi) { Add-Sonuc -Adim $adim -Durum 'ATLANDI' -Deger 'Ekran parlaklığı – kullanıcı tarafından atlandı' }
+            if ($tarandi) { Add-Sonuc -Adim $adim -Durum 'ATLANDI' -Deger (T 'parlaklik.atlandi') }
             else { Add-Sonuc -Adim $adim -Durum 'BILGI' -Deger $elleMesaj }
         }
     }

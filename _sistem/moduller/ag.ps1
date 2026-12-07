@@ -61,21 +61,21 @@ function Invoke-Ag {
 
     if ($wifi.Count -eq 0) {
         if ($tasinabilir -eq $false) {
-            Add-Sonuc -Adim 'Wi-Fi' -Durum 'BILGI' -Deger 'Wi-Fi adaptörü algılanmadı (masaüstü sistemlerde olağandır)'
+            Add-Sonuc -Adim 'Wi-Fi' -Durum 'BILGI' -Deger (T 'ag.wifi_yok_masaustu')
         } else {
             $hatali = @(Get-CimGuvenli 'Win32_PnPEntity' 'root\cimv2' "PNPClass='Net' AND ConfigManagerErrorCode<>0")
-            $not = 'Wi-Fi kartı yok, BIOS''ta kapatılmış ya da sürücüsü kurulu değil olabilir.'
-            if ($hatali.Count -gt 0) { $not = 'Sürücüsü çalışmayan ağ aygıtı var: ' + ((@($hatali | ForEach-Object { [string]$_.Name }) | Select-Object -First 2) -join ', ') }
-            Add-Sonuc -Adim 'Wi-Fi' -Durum 'DIKKAT' -Deger 'Wi-Fi adaptörü algılanmadı' -Not $not
+            $not = T 'ag.wifi_yok_not'
+            if ($hatali.Count -gt 0) { $not = T 'ag.wifi_surucu_hatali' ((@($hatali | ForEach-Object { [string]$_.Name }) | Select-Object -First 2) -join ', ') }
+            Add-Sonuc -Adim 'Wi-Fi' -Durum 'DIKKAT' -Deger (T 'ag.wifi_yok') -Not $not
         }
-        Set-Cihaz 'Wi-Fi' 'algılanmadı'
+        Set-Cihaz 'Wi-Fi' (T 'ag.algilanmadi')
     } else {
         $a = @($wifi | Sort-Object @{ Expression = { switch ($_.Durum) { 'Up' { 0 } 'Disconnected' { 1 } default { 2 } } } }) | Select-Object -First 1
         $ad = $a.Ad
         $st = [string]$a.Durum
-        Write-Satir 'Adaptör' $ad
-        $stTr = switch ($st) { 'Up' { 'bağlı' } 'Disconnected' { 'açık, bağlı değil' } 'Disabled' { 'devre dışı' } default { 'bilinmiyor' } }
-        Write-Satir 'Durum' $stTr
+        Write-Satir (T 'ag.etiket_adaptor') $ad
+        $stAnahtar = switch ($st) { 'Up' { 'ag.durum_bagli' } 'Disconnected' { 'ag.durum_acik' } 'Disabled' { 'ag.durum_devre_disi' } default { 'ag.durum_bilinmiyor' } }
+        Write-Satir (T 'ag.etiket_durum') (T $stAnahtar)
         Set-Cihaz 'Wi-Fi' $ad
 
         $servis = $true
@@ -94,31 +94,32 @@ function Invoke-Ag {
                 # "Signal : 88%" (en/de) veya "Sinyal : %88" (tr) bicimleri
                 if ($s -match ':\s*(?:%\s*(\d{1,3})|(\d{1,3})\s*%)\s*$') { $sinyal = $(if ($Matches[1]) { $Matches[1] } else { $Matches[2] }); break }
             }
-            if ($sinyal) { Write-Satir 'Sinyal' "%$sinyal" }
+            if ($sinyal) { Write-Satir (T 'ag.etiket_sinyal') (T 'ag.yuzde' $sinyal) }
 
             # Gorunen aglar (radyonun calistigina kanit)
             $aglar = @(Invoke-Yerel -Komut 'netsh.exe' -Argumanlar @('wlan', 'show', 'networks') -ZamanAsimiSn 20)
             $ssidSayisi = @($aglar | Where-Object { $_ -match '^\s*SSID\s+\d+\s*:' }).Count
-            $konumMetni = (@($aglar | Where-Object { $_ -match 'privacy-location|location|konum|Standort' }).Count -gt 0)
+            # Eslesme belirteci (cevrilmez): netsh ciktisi Windows diline gore degisir
+            $konumMetni =(@($aglar | Where-Object { $_ -match 'privacy-location|location|konum|Standort' }).Count -gt 0)
         }
         $konum = Test-KonumIzni
 
         if ($st -eq 'Disabled') {
-            Add-Sonuc -Adim 'Wi-Fi' -Durum 'DIKKAT' -Deger "Wi-Fi adaptörü devre dışı: $ad" -Not 'Ayarlar > Ağ ve İnternet bölümünden açılıp tekrar denenebilir.'
+            Add-Sonuc -Adim 'Wi-Fi' -Durum 'DIKKAT' -Deger (T 'ag.wifi_devre_disi' ([string]$ad)) -Not (T 'ag.wifi_devre_disi_not')
         } elseif ($ssidSayisi -gt 0) {
-            $n = "Görünen ağ sayısı: $ssidSayisi"
-            if ($sinyal) { $n += " · bağlı ağ sinyali: %$sinyal" }
-            Add-Sonuc -Adim 'Wi-Fi' -Durum 'IYI' -Deger "Wi-Fi çalışıyor, $ssidSayisi ağ görünüyor" -Not $n
+            $n = T 'ag.ag_sayisi' $ssidSayisi
+            if ($sinyal) { $n += (T 'ag.bagli_sinyal' $sinyal) }
+            Add-Sonuc -Adim 'Wi-Fi' -Durum 'IYI' -Deger (T 'ag.wifi_calisiyor' $ssidSayisi) -Not $n
         } elseif ($st -eq 'Up') {
-            Add-Sonuc -Adim 'Wi-Fi' -Durum 'IYI' -Deger 'Wi-Fi bir ağa bağlı' -Not $(if ($sinyal) { "Sinyal: %$sinyal" } else { '' })
+            Add-Sonuc -Adim 'Wi-Fi' -Durum 'IYI' -Deger (T 'ag.wifi_bagli') -Not $(if ($sinyal) { T 'ag.sinyal_not' $sinyal } else { '' })
         } elseif (-not $servis) {
-            Add-Sonuc -Adim 'Wi-Fi' -Durum 'BILGI' -Deger 'Wi-Fi adaptörü var; kablosuz ağ hizmeti (WLAN AutoConfig) çalışmıyor, ağ listesi alınamadı' -Not 'Görev çubuğundaki Wi-Fi simgesinden ağların listelenip listelenmediğine bakılabilir.'
+            Add-Sonuc -Adim 'Wi-Fi' -Durum 'BILGI' -Deger (T 'ag.wifi_servis_yok') -Not (T 'ag.not_simge')
         } elseif ($konum -eq $false -or $konumMetni) {
-            Add-Sonuc -Adim 'Wi-Fi' -Durum 'BILGI' -Deger 'Wi-Fi adaptörü açık; ağ listesi için Windows konum izni gerekiyor' -Not 'Görev çubuğundaki Wi-Fi simgesinden ağların listelenip listelenmediğine bakılabilir.'
+            Add-Sonuc -Adim 'Wi-Fi' -Durum 'BILGI' -Deger (T 'ag.wifi_konum') -Not (T 'ag.not_simge')
         } elseif ($konum -eq $true) {
-            Add-Sonuc -Adim 'Wi-Fi' -Durum 'DIKKAT' -Deger 'Wi-Fi adaptörü var, ancak çevrede ağ görünmedi' -Not 'Uçak modu veya Wi-Fi kapalı olabilir; görev çubuğundaki Wi-Fi simgesinden ağ listesi kontrol edilebilir.'
+            Add-Sonuc -Adim 'Wi-Fi' -Durum 'DIKKAT' -Deger (T 'ag.wifi_ag_yok') -Not (T 'ag.wifi_ag_yok_not')
         } else {
-            Add-Sonuc -Adim 'Wi-Fi' -Durum 'BILGI' -Deger 'Wi-Fi adaptörü var; ağ listesi alınamadı' -Not 'Görev çubuğundaki Wi-Fi simgesinden ağların listelenip listelenmediğine bakılabilir.'
+            Add-Sonuc -Adim 'Wi-Fi' -Durum 'BILGI' -Deger (T 'ag.wifi_liste_yok') -Not (T 'ag.not_simge')
         }
     }
 
@@ -130,25 +131,26 @@ function Invoke-Ag {
     $radyo = @($bt | Where-Object { [string]$_.PNPDeviceID -notmatch '^(BTH|BTHENUM|BTHLE|BTHLEDEVICE|BTHHFENUM|BTHMODEM|BTHPAN|SWD|ROOT)\\' })
     if ($radyo.Count -eq 0) {
         if ($tasinabilir -eq $false) {
-            Add-Sonuc -Adim 'Bluetooth' -Durum 'BILGI' -Deger 'Bluetooth donanımı algılanmadı (masaüstü sistemlerde olağandır)'
+            Add-Sonuc -Adim 'Bluetooth' -Durum 'BILGI' -Deger (T 'ag.bt_yok_masaustu')
         } else {
-            Add-Sonuc -Adim 'Bluetooth' -Durum 'DIKKAT' -Deger 'Bluetooth donanımı algılanmadı' -Not 'Donanım yok, BIOS''ta kapatılmış ya da sürücüsü kurulu değil olabilir.'
+            Add-Sonuc -Adim 'Bluetooth' -Durum 'DIKKAT' -Deger (T 'ag.bt_yok') -Not (T 'ag.bt_yok_not')
         }
-        Set-Cihaz 'Bluetooth' 'algılanmadı'
+        Set-Cihaz 'Bluetooth' (T 'ag.algilanmadi')
         return
     }
     $r = @($radyo | Sort-Object @{ Expression = { if ([int]$_.ConfigManagerErrorCode -eq 0) { 0 } else { 1 } } }) | Select-Object -First 1
     $ad = ([string]$r.Name).Trim()
+    $kod = [string]$r.ConfigManagerErrorCode
     $calisiyor = ([int]$r.ConfigManagerErrorCode -eq 0)
-    Write-Satir 'Adaptör' $ad
-    Write-Satir 'Durum' $(if ($calisiyor) { 'çalışıyor' } else { "sorunlu (aygıt hata kodu $($r.ConfigManagerErrorCode))" })
+    Write-Satir (T 'ag.etiket_adaptor') $ad
+    Write-Satir (T 'ag.etiket_durum') $(if ($calisiyor) { T 'ag.bt_durum_calisiyor' } else { T 'ag.bt_durum_sorunlu' $kod })
     Set-Cihaz 'Bluetooth' $ad
     $hatali = @($bt | Where-Object { [int]$_.ConfigManagerErrorCode -ne 0 })
     if ($calisiyor) {
-        $n = "Bluetooth aygıt sayısı: $($bt.Count)"
-        if ($hatali.Count -gt 0) { $n += " · sorunlu aygıt: $($hatali.Count)" }
-        Add-Sonuc -Adim 'Bluetooth' -Durum 'IYI' -Deger "Bluetooth adaptörü çalışıyor: $ad" -Not $n
+        $n = T 'ag.bt_sayi' $bt.Count
+        if ($hatali.Count -gt 0) { $n += (T 'ag.bt_sorunlu_sayi' $hatali.Count) }
+        Add-Sonuc -Adim 'Bluetooth' -Durum 'IYI' -Deger (T 'ag.bt_calisiyor' $ad) -Not $n
     } else {
-        Add-Sonuc -Adim 'Bluetooth' -Durum 'DIKKAT' -Deger "Bluetooth adaptörü sorunlu: $ad" -Not "Aygıt Yöneticisi hata kodu: $($r.ConfigManagerErrorCode) (22 = devre dışı bırakılmış, 28/10 = sürücü sorunu)"
+        Add-Sonuc -Adim 'Bluetooth' -Durum 'DIKKAT' -Deger (T 'ag.bt_sorunlu' $ad) -Not (T 'ag.bt_sorunlu_not' $kod)
     }
 }

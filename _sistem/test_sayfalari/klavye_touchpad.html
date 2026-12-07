@@ -4,7 +4,9 @@
 <meta charset="UTF-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Klavye ve Touchpad Testi</title>
+<title data-i18n="title">Klavye ve Touchpad Testi</title>
+<script src="dil.js"></script>
+<script src="ortak_dil.js"></script>
 <script>
 /* Uyumluluk denetimi - bilerek eski (ES3) sözdizimiyle yazıldı */
 (function(){
@@ -32,9 +34,11 @@
       var el = document.getElementById('hata'); if(!el) return;
       var m = ''; if(err){ m = err.message ? err.message : String(err); }
       while(el.firstChild) el.removeChild(el.firstChild);
-      var b = document.createElement('b'); b.appendChild(document.createTextNode('Sayfada bir hata oluştu. '));
+      var en = false; try{ en = window.TTDil.dil === 'en'; }catch(e1){}
+      var b = document.createElement('b'); b.appendChild(document.createTextNode(en ? 'An error occurred on the page. ' : 'Sayfada bir hata oluştu. '));
       el.appendChild(b);
-      el.appendChild(document.createTextNode('Sayfayı yenileyin; sorun sürerse sayfayı Edge veya Chrome ile açın.' + (m ? ' (Ayrıntı: ' + m + ')' : '')));
+      el.appendChild(document.createTextNode(en ? 'Reload the page; if the problem persists, open it in Edge or Chrome.' + (m ? ' (Details: ' + m + ')' : '')
+        : 'Sayfayı yenileyin; sorun sürerse sayfayı Edge veya Chrome ile açın.' + (m ? ' (Ayrıntı: ' + m + ')' : '')));
       el.style.display = 'block';
     }catch(e){}
   };
@@ -121,30 +125,30 @@
 </style>
 </head>
 <body>
-<div class="unsup" id="unsup">Bu tarayıcı desteklenmiyor, sayfayı Edge veya Chrome ile aç.<small>Dosyaya sağ tıklayıp <b>Birlikte aç → Microsoft Edge</b> seçilebilir. JavaScript kapalıysa da bu mesaj görünür.</small></div>
-<div class="hata" id="hata" title="Kapatmak için tıklayın" onclick="this.style.display='none'"></div>
-<div class="focushint" id="focusHint">Klavye testi için sayfanın herhangi bir yerine bir kez tıklayın.</div>
+<div class="unsup" id="unsup">Bu tarayıcı desteklenmiyor, sayfayı Edge veya Chrome ile aç.<small>Dosyaya sağ tıklayıp <b>Birlikte aç → Microsoft Edge</b> seçilebilir. JavaScript kapalıysa da bu mesaj görünür.</small><span lang="en" style="display:block;margin-top:12px">This browser is not supported; open the page in Edge or Chrome.<small>Right-click the file and choose <b>Open with → Microsoft Edge</b>. This message also appears if JavaScript is disabled.</small></span></div>
+<div class="hata" id="hata" title="Kapatmak için tıklayın" data-i18n-title="kapat" onclick="this.style.display='none'"></div>
+<div class="focushint" id="focusHint" data-i18n="odak">Klavye testi için sayfanın herhangi bir yerine bir kez tıklayın.</div>
 <div class="wrap app">
-  <h1>Klavye ve Touchpad Testi</h1>
-  <p class="sub">Her tuşa en az bir kez basın. Basılı tuş <span style="color:#facc15">sarı</span>, test edilmiş tuş <span style="color:#3ecf8e">yeşil</span> görünür.</p>
+  <h1 data-i18n="title">Klavye ve Touchpad Testi</h1>
+  <p class="sub" data-i18n="sub">Her tuşa en az bir kez basın. Basılı tuş <span style="color:#facc15">sarı</span>, test edilmiş tuş <span style="color:#3ecf8e">yeşil</span> görünür.</p>
 
   <div class="card">
-    <h2>Klavye</h2>
+    <h2 data-i18n="klavye">Klavye</h2>
     <div class="bar">
       <div class="count" id="count">0 / 0 <small>tuş test edildi</small></div>
       <div class="progress"><i id="prog"></i></div>
-      <div class="lay" id="lay">Düzen:
+      <div class="lay" id="lay"><span data-i18n="duzen">Düzen:</span>
         <button data-lay="tr" class="on">TR Q</button>
         <button data-lay="us">US</button>
         <button data-lay="de">DE</button>
       </div>
-      <label class="chk"><input type="checkbox" id="npChk"> Sayısal tuş takımı var</label>
-      <button id="resetKb">Sıfırla</button>
+      <label class="chk"><input type="checkbox" id="npChk"> <span data-i18n="numpad">Sayısal tuş takımı var</span></label>
+      <button id="resetKb" data-i18n="sifirla">Sıfırla</button>
     </div>
     <div class="kbwrap"><div class="kb" id="kb"></div></div>
     <div class="extra" id="extra"></div>
     <div class="numpad" id="numpad"></div>
-    <p class="hint">
+    <p class="hint" data-i18n="kbNot">
       Not: <b>Fn</b> tuşu ve bazı özel tuşlar (ses, parlaklık, kablosuz vb.) tarayıcıya sinyal göndermez; bunları işlevine bakarak kontrol edin (ör. Fn + parlaklık tuşu ile ekran parlaklığı değişiyor mu).
       <b>Windows</b> tuşu Başlat menüsünü açabilir, <b>Print Screen</b> yalnızca bırakıldığında algılanır.
       Cihazda bulunmayan bir tuşu sayımdan çıkarmak için o tuşa <b>çift tıklayın</b>.
@@ -155,35 +159,35 @@
 
   <div class="grid2">
     <div class="card">
-      <h2>Son basılan tuşlar</h2>
+      <h2 data-i18n="son">Son basılan tuşlar</h2>
       <div class="log" id="log"><span style="color:#9aa7b4">Henüz tuşa basılmadı.</span></div>
     </div>
     <div class="card">
-      <h2>Test edilmeyen tuşlar</h2>
+      <h2 data-i18n="eksik">Test edilmeyen tuşlar</h2>
       <div class="untested" id="untested"></div>
     </div>
   </div>
 
   <div class="card">
     <h2>Touchpad</h2>
-    <p class="sub" style="margin-bottom:12px">Parmağınızı alanın tamamında gezdirin: çizginin kesildiği veya imlecin takıldığı bölgeler varsa görünür. Ardından aşağıdaki hareketleri deneyin.</p>
+    <p class="sub" style="margin-bottom:12px" data-i18n="padSub">Parmağınızı alanın tamamında gezdirin: çizginin kesildiği veya imlecin takıldığı bölgeler varsa görünür. Ardından aşağıdaki hareketleri deneyin.</p>
     <canvas id="pad"></canvas>
     <div class="ind" id="ind">
-      <div data-t="move">İmleç hareketi</div>
-      <div data-t="left">Sol tık</div>
-      <div data-t="right">Sağ tık</div>
-      <div data-t="middle">Orta tık</div>
-      <div data-t="dbl">Çift tık</div>
-      <div data-t="drag">Basılı tutup sürükleme</div>
-      <div data-t="vscroll">Dikey kaydırma</div>
-      <div data-t="hscroll">Yatay kaydırma</div>
-      <div data-t="zoom">Yakınlaştırma (iki parmak)</div>
+      <div data-t="move" data-i18n="t_move">İmleç hareketi</div>
+      <div data-t="left" data-i18n="t_left">Sol tık</div>
+      <div data-t="right" data-i18n="t_right">Sağ tık</div>
+      <div data-t="middle" data-i18n="t_middle">Orta tık</div>
+      <div data-t="dbl" data-i18n="t_dbl">Çift tık</div>
+      <div data-t="drag" data-i18n="t_drag">Basılı tutup sürükleme</div>
+      <div data-t="vscroll" data-i18n="t_vscroll">Dikey kaydırma</div>
+      <div data-t="hscroll" data-i18n="t_hscroll">Yatay kaydırma</div>
+      <div data-t="zoom" data-i18n="t_zoom">Yakınlaştırma (iki parmak)</div>
     </div>
     <div class="bar" style="margin:14px 0 0">
-      <button id="clearPad">Çizimi temizle</button>
-      <button id="resetPad">Göstergeleri sıfırla</button>
+      <button id="clearPad" data-i18n="cizimTemizle">Çizimi temizle</button>
+      <button id="resetPad" data-i18n="gostergeSifirla">Göstergeleri sıfırla</button>
     </div>
-    <p class="hint">Orta tık için touchpad'de üç parmakla dokunma ayarı gerekebilir; ayar yoksa bu adımın yanmaması normal olabilir. Yakınlaştırma, iki parmakla kıstırma hareketidir (Ctrl + tekerlek ile de algılanır).</p>
+    <p class="hint" data-i18n="padNot">Orta tık için touchpad'de üç parmakla dokunma ayarı gerekebilir; ayar yoksa bu adımın yanmaması normal olabilir. Yakınlaştırma, iki parmakla kıstırma hareketidir (Ctrl + tekerlek ile de algılanır).</p>
   </div>
 </div>
 
@@ -193,16 +197,81 @@
   if(!window.sayfaDestekli) return;
 
   function init(){
+    // Dil: Türkçe sabit metinler HTML'de; burada yalnızca İngilizceleri ve koddan yazılan metinler var.
+    // Klavye düzeni (TR Q / US / DE) arayüz dilinden bağımsızdır; yalnızca varsayılanı dile göre seçilir.
+    var D = window.TTDil || null;
+    var M = {
+      tr: {
+        sayac: '{ok} / {total} <small>tuş test edildi</small>',
+        hepsiTamam: 'Tüm tuşlar test edildi.',
+        logBos: 'Henüz tuşa basılmadı.',
+        kodYok: '(kod yok)',
+        sinyalYok: 'Bu tuş tarayıcıya sinyal göndermez; işlevine bakarak kontrol edin.'
+      },
+      en: {
+        title: 'Keyboard and Touchpad Test',
+        odak: 'Click anywhere on the page once to start the keyboard test.',
+        sub: 'Press every key at least once. A key that is held down turns <span style="color:#facc15">yellow</span>, a tested key turns <span style="color:#3ecf8e">green</span>.',
+        klavye: 'Keyboard',
+        duzen: 'Layout:',
+        numpad: 'Has a numeric keypad',
+        sifirla: 'Reset',
+        kbNot: '\n      Note: The <b>Fn</b> key and some special keys (volume, brightness, wireless, etc.) do not send a signal to the browser; check them by their function (e.g. does the screen brightness change with Fn + the brightness key?).\n' +
+          '      The <b>Windows</b> key may open the Start menu, and <b>Print Screen</b> is only detected when released.\n' +
+          '      To exclude a key that the device does not have from the count, <b>double-click</b> it.\n' +
+          '      Press keys one at a time: the browser does not block combinations such as <b>Ctrl + W</b> or <b>Alt + F4</b>, and the window may close.\n' +
+          '      The layout choice only changes the labels on the keys; detection is based on the physical position of the key.\n    ',
+        son: 'Recently pressed keys',
+        eksik: 'Untested keys',
+        padSub: 'Move your finger across the whole area: any spots where the line breaks or the pointer sticks will show up. Then try the gestures below.',
+        t_move: 'Pointer movement',
+        t_left: 'Left click',
+        t_right: 'Right click',
+        t_middle: 'Middle click',
+        t_dbl: 'Double click',
+        t_drag: 'Click and drag',
+        t_vscroll: 'Vertical scroll',
+        t_hscroll: 'Horizontal scroll',
+        t_zoom: 'Zoom (two fingers)',
+        cizimTemizle: 'Clear drawing',
+        gostergeSifirla: 'Reset indicators',
+        padNot: 'Middle click may require a three-finger tap setting on the touchpad; if there is no such setting, it is normal for this step not to light up. Zoom is the two-finger pinch gesture (Ctrl + mouse wheel is also detected).',
+        sayac: '{ok} / {total} <small>keys tested</small>',
+        hepsiTamam: 'All keys tested.',
+        logBos: 'No keys pressed yet.',
+        kodYok: '(no code)',
+        sinyalYok: 'This key does not send a signal to the browser; check it by its function.'
+      }
+    };
+    function dil(){ return D ? D.dil : 'tr'; }
+    function T(k, v){ // ortak_dil.js yoksa da Türkçe ve şablonlu çalışır
+      if(D) return D.metin(M, k, v);
+      var s = M.tr[k];
+      return v ? String(s).replace(/\{(\w+)\}/g, function(a, b){ return v.hasOwnProperty(b) ? String(v[b]) : a; }) : s;
+    }
+    // Dile bağlı tuş yazıları (klavye düzeninden bağımsız): KEYW tuş üstü, NAMES listelerde görünen ad
+    var KEYW = {
+      tr: {Backspace:'⟵ Geri', Space:'Boşluk', ContextMenu:'Menü ☰', MetaRight:'⊞ Win (sağ)'},
+      en: {Backspace:'⟵ Backspace', Space:'Space', ContextMenu:'Menu ☰', MetaRight:'⊞ Win (right)'}
+    };
+    var NAMES = {
+      tr: {ShiftLeft:'Sol Shift', ShiftRight:'Sağ Shift', ControlLeft:'Sol Ctrl', ControlRight:'Sağ Ctrl', Backspace:'Geri silme', Space:'Boşluk',
+        ContextMenu:'Menü', MetaRight:'Win (sağ)', AltRightUs:'Sağ Alt'},
+      en: {ShiftLeft:'Left Shift', ShiftRight:'Right Shift', ControlLeft:'Left Ctrl', ControlRight:'Right Ctrl', Backspace:'Backspace', Space:'Space',
+        ContextMenu:'Menu', MetaRight:'Win (right)', AltRightUs:'Right Alt'}
+    };
+    function KW(code){ return KEYW[dil()][code]; }
+
     // [code, ana etiket, ikincil etiket, genişlik(u), sınıf]
     var R = [
       [['Escape','Esc'],['F1','F1'],['F2','F2'],['F3','F3'],['F4','F4'],['F5','F5'],['F6','F6'],['F7','F7'],['F8','F8'],['F9','F9'],['F10','F10'],['F11','F11'],['F12','F12'],['PrintScreen','PrtSc'],['Delete','Del']],
-      [['Backquote','"','é'],['Digit1','1','!'],['Digit2','2',"'"],['Digit3','3','^ #'],['Digit4','4','+ $'],['Digit5','5','% ½'],['Digit6','6','&'],['Digit7','7','/ {'],['Digit8','8','( ['],['Digit9','9',') ]'],['Digit0','0','= }'],['Minus','*','? \\'],['Equal','-','_ |'],['Backspace','⟵ Geri',null,2]],
+      [['Backquote','"','é'],['Digit1','1','!'],['Digit2','2',"'"],['Digit3','3','^ #'],['Digit4','4','+ $'],['Digit5','5','% ½'],['Digit6','6','&'],['Digit7','7','/ {'],['Digit8','8','( ['],['Digit9','9',') ]'],['Digit0','0','= }'],['Minus','*','? \\'],['Equal','-','_ |'],['Backspace',KW('Backspace'),null,2]],
       [['Tab','Tab ⇥',null,1.5],['KeyQ','Q','@'],['KeyW','W'],['KeyE','E','€'],['KeyR','R'],['KeyT','T'],['KeyY','Y'],['KeyU','U'],['KeyI','I'],['KeyO','O'],['KeyP','P'],['BracketLeft','Ğ','¨'],['BracketRight','Ü','~'],['Enter','Enter ↵',null,1.5]],
       [['CapsLock','Caps Lock',null,1.75],['KeyA','A'],['KeyS','S'],['KeyD','D'],['KeyF','F'],['KeyG','G'],['KeyH','H'],['KeyJ','J'],['KeyK','K'],['KeyL','L'],['Semicolon','Ş','´'],['Quote','İ'],['Backslash',',',';  `'],['Enter','↵',null,1.25]],
       [['ShiftLeft','⇧ Shift',null,1.25],['IntlBackslash','<','> |'],['KeyZ','Z'],['KeyX','X'],['KeyC','C'],['KeyV','V'],['KeyB','B'],['KeyN','N'],['KeyM','M'],['Comma','Ö'],['Period','Ç'],['Slash','.',':'],['ShiftRight','⇧ Shift',null,2.75]],
-      [['ControlLeft','Ctrl',null,1.25],['@Fn','Fn'],['MetaLeft','⊞ Win',null,1.25],['AltLeft','Alt',null,1.25],['Space','Boşluk',null,4.75],['AltRight','Alt Gr',null,1.25],['ControlRight','Ctrl',null,1.25],['ArrowLeft','←'],['@UpDown'],['ArrowRight','→']]
+      [['ControlLeft','Ctrl',null,1.25],['@Fn','Fn'],['MetaLeft','⊞ Win',null,1.25],['AltLeft','Alt',null,1.25],['Space',KW('Space'),null,4.75],['AltRight','Alt Gr',null,1.25],['ControlRight','Ctrl',null,1.25],['ArrowLeft','←'],['@UpDown'],['ArrowRight','→']]
     ];
-    var EXTRA = [['Insert','Insert'],['Home','Home'],['End','End'],['PageUp','PgUp'],['PageDown','PgDn'],['ContextMenu','Menü ☰'],['Pause','Pause'],['ScrollLock','Scroll Lock'],['MetaRight','⊞ Win (sağ)']];
+    var EXTRA = [['Insert','Insert'],['Home','Home'],['End','End'],['PageUp','PgUp'],['PageDown','PgDn'],['ContextMenu',KW('ContextMenu')],['Pause','Pause'],['ScrollLock','Scroll Lock'],['MetaRight',KW('MetaRight')]];
     var NUMPAD = [['NumLock','Num'],['NumpadDivide','/'],['NumpadMultiply','*'],['NumpadSubtract','-'],
       ['Numpad7','7'],['Numpad8','8'],['Numpad9','9'],['NumpadAdd','+'],
       ['Numpad4','4'],['Numpad5','5'],['Numpad6','6'],['NumpadEnter','Enter'],
@@ -218,7 +287,7 @@
         Minus:['ß','? \\'],Equal:['´','`'],KeyQ:['Q','@'],KeyE:['E','€'],BracketLeft:['Ü',''],BracketRight:['+','* ~'],Semicolon:['Ö',''],Quote:['Ä',''],Backslash:['#',"'"],
         IntlBackslash:['<','> |'],KeyY:['Z',''],KeyZ:['Y',''],Comma:[',',';'],Period:['.',':'],Slash:['-','_']}
     };
-    var layout = 'tr';
+    var layout = 'tr', layoutPicked = false; // kullanıcı düzen seçtiyse dil değişince düzen değişmez
 
     var keyEls = {};     // code -> [elements]
     var keySpans = {};   // code -> [{a,b}]
@@ -229,6 +298,7 @@
     var excluded = {};   // code -> true (cihazda yok)
     var autoExcluded = {};
     var down = {};
+    var naKeys = [];     // sinyal göndermeyen tuşlar (Fn)
 
     function makeKey(def, cls){
       var code = def[0], el = document.createElement('div');
@@ -240,7 +310,8 @@
       el.appendChild(b);
       if(code.charAt(0) === '@'){
         el.classList.add('na');
-        el.title = 'Bu tuş tarayıcıya sinyal göndermez; işlevine bakarak kontrol edin.';
+        el.title = T('sinyalYok');
+        naKeys.push(el);
         return el;
       }
       el.setAttribute('data-code', code);
@@ -279,11 +350,20 @@
     var np = document.getElementById('numpad');
     NUMPAD.forEach(function(d){ np.appendChild(makeKey(d)); group[d[0]] = 'numpad'; labels[d[0]] = 'Num ' + d[1]; });
     // Sol/sağ ayrımı olan tuşlara açık adlar
-    labels.ShiftLeft = 'Sol Shift'; labels.ShiftRight = 'Sağ Shift';
-    labels.ControlLeft = 'Sol Ctrl'; labels.ControlRight = 'Sağ Ctrl';
     labels.AltLeft = 'Alt'; labels.AltRight = 'Alt Gr'; labels.MetaLeft = 'Win';
-    labels.Backspace = 'Geri silme'; labels.Tab = 'Tab'; labels.Space = 'Boşluk';
+    labels.Tab = 'Tab';
     labels.ArrowUp = '↑'; labels.ArrowDown = '↓'; labels.ArrowLeft = '←'; labels.ArrowRight = '→';
+    // Dile bağlı tuş yazıları ve adları
+    function applyKeyWords(){
+      var w = KEYW[dil()], n = NAMES[dil()];
+      Object.keys(w).forEach(function(code){
+        (keySpans[code] || []).forEach(function(sp){ sp.a.textContent = w[code]; });
+        if(baseLbl[code]) baseLbl[code][0] = w[code];
+      });
+      Object.keys(n).forEach(function(code){ if(group[code]) labels[code] = n[code]; });
+      naKeys.forEach(function(el){ el.title = T('sinyalYok'); });
+    }
+    applyKeyWords();
 
     function setLayout(name){
       layout = name;
@@ -299,7 +379,7 @@
         });
         if(group[code] === 'main') labels[code] = l[0];
       });
-      if(name === 'us'){ labels.AltRight = 'Sağ Alt'; } else { labels.AltRight = 'Alt Gr'; }
+      if(name === 'us'){ labels.AltRight = NAMES[dil()].AltRightUs; } else { labels.AltRight = 'Alt Gr'; }
       (keySpans.AltRight || []).forEach(function(sp){ sp.a.textContent = name === 'us' ? 'Alt' : 'Alt Gr'; });
       // ANSI (US) klavyelerde Shift yanındaki < tuşu yoktur
       if(name === 'us'){ if(!excluded.IntlBackslash && !tested.IntlBackslash){ excluded.IntlBackslash = true; autoExcluded.IntlBackslash = true; } }
@@ -311,7 +391,7 @@
       update();
     }
     Array.prototype.forEach.call(document.querySelectorAll('#lay button'), function(b){
-      b.addEventListener('click', function(){ setLayout(b.getAttribute('data-lay')); });
+      b.addEventListener('click', function(){ layoutPicked = true; setLayout(b.getAttribute('data-lay')); });
     });
 
     var npChk = document.getElementById('npChk');
@@ -340,12 +420,12 @@
         total++;
         if(tested[c]) ok++; else missing.push(c);
       });
-      document.getElementById('count').innerHTML = ok + ' / ' + total + ' <small>tuş test edildi</small>';
+      document.getElementById('count').innerHTML = T('sayac', {ok: ok, total: total});
       document.getElementById('prog').style.width = (total ? (ok / total * 100) : 0) + '%';
       var u = document.getElementById('untested');
       u.innerHTML = '';
       if(!missing.length){
-        var s = document.createElement('div'); s.className = 'allok'; s.textContent = 'Tüm tuşlar test edildi.'; u.appendChild(s);
+        var s = document.createElement('div'); s.className = 'allok'; s.textContent = T('hepsiTamam'); u.appendChild(s);
       } else {
         missing.forEach(function(c){ var s2 = document.createElement('span'); s2.textContent = labels[c] || c; u.appendChild(s2); });
       }
@@ -354,15 +434,22 @@
     var logArr = [];
     function log(code, key){
       var name = labels[code] || key || code || '?';
-      logArr.unshift({n:name, code:code || '(kod yok)', key:key});
+      logArr.unshift({n:name, c:code, key:key});
       if(logArr.length > 14) logArr.pop();
+      renderLog();
+    }
+    function renderLog(){
       var l = document.getElementById('log');
       l.innerHTML = '';
+      if(!logArr.length){
+        var e = document.createElement('span'); e.style.color = '#9aa7b4'; e.textContent = T('logBos'); l.appendChild(e);
+        return;
+      }
       logArr.forEach(function(x){
         var s = document.createElement('span');
         var b = document.createElement('b'); b.textContent = x.n;
         s.appendChild(b);
-        s.appendChild(document.createTextNode(' ' + x.code + (x.key && x.key !== x.n && x.key.length < 16 ? ' · ' + x.key : '')));
+        s.appendChild(document.createTextNode(' ' + (x.c || T('kodYok')) + (x.key && x.key !== x.n && x.key.length < 16 ? ' · ' + x.key : '')));
         l.appendChild(s);
       });
     }
@@ -474,7 +561,7 @@
     document.getElementById('resetKb').addEventListener('click', function(e){
       tested = {}; down = {}; logArr = [];
       Object.keys(keyEls).forEach(paint);
-      document.getElementById('log').innerHTML = '<span style="color:#9aa7b4">Henüz tuşa basılmadı.</span>';
+      renderLog();
       update();
       e.currentTarget.blur();
     });
@@ -483,6 +570,7 @@
       b.addEventListener('keydown', function(ev){ ev.preventDefault(); });
       b.addEventListener('mouseup', function(){ b.blur(); });
     });
+    renderLog();
     update();
 
     // ---------------- Touchpad ----------------
@@ -560,6 +648,18 @@
     document.getElementById('resetPad').addEventListener('click', function(){
       Array.prototype.forEach.call(document.querySelectorAll('.ind div'), function(d){ d.classList.remove('ok'); d.classList.remove('flash'); });
     });
+
+    // Dil düğmesi: sabit metinleri ortak_dil.js değiştirir, koddan yazılanlar burada yenilenir.
+    // Kullanıcı düzen seçmediyse düzen de dile uyar (tr: TR Q, en: US).
+    function defaultLayout(){ return dil() === 'en' ? 'us' : 'tr'; }
+    function onLang(){
+      applyKeyWords();
+      setLayout(layoutPicked ? layout : defaultLayout()); // tuş etiketlerini ve sayacı da yeniler
+      logArr.forEach(function(x){ if(x.c && labels[x.c]) x.n = labels[x.c]; });
+      renderLog();
+    }
+    if(defaultLayout() !== layout) setLayout(defaultLayout());
+    if(D) D.kur(M.en, onLang);
   }
 
   try{ init(); }catch(e){ window.sayfaHatasi(e); }

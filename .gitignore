@@ -19,3 +19,6 @@ raporlar/
 DiskInfo.txt
 desktop.ini
 Thumbs.db
+
+# Written at runtime by the launcher (selected UI language for the HTML pages)
+_sistem/test_sayfalari/dil.js

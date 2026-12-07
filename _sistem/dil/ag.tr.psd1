@@ -1,0 +1,43 @@
+﻿# ag.ps1 - Turkce metinler (UTF-8 BOM). {0}, {1} ... bicim yer tutuculari.
+@{
+    'ag.algilanmadi'          = 'algılanmadı'
+    'ag.etiket_adaptor'       = 'Adaptör'
+    'ag.etiket_durum'         = 'Durum'
+    'ag.etiket_sinyal'        = 'Sinyal'
+    'ag.yuzde'                = '%{0}'
+
+    # --- Wi-Fi ---
+    'ag.wifi_yok_masaustu'    = 'Wi-Fi adaptörü algılanmadı (masaüstü sistemlerde olağandır)'
+    'ag.wifi_yok'             = 'Wi-Fi adaptörü algılanmadı'
+    'ag.wifi_yok_not'         = 'Wi-Fi kartı yok, BIOS''ta kapatılmış ya da sürücüsü kurulu değil olabilir.'
+    'ag.wifi_surucu_hatali'   = 'Sürücüsü çalışmayan ağ aygıtı var: {0}'
+    'ag.durum_bagli'          = 'bağlı'
+    'ag.durum_acik'           = 'açık, bağlı değil'
+    'ag.durum_devre_disi'     = 'devre dışı'
+    'ag.durum_bilinmiyor'     = 'bilinmiyor'
+    'ag.wifi_devre_disi'      = 'Wi-Fi adaptörü devre dışı: {0}'
+    'ag.wifi_devre_disi_not'  = 'Ayarlar > Ağ ve İnternet bölümünden açılıp tekrar denenebilir.'
+    'ag.ag_sayisi'            = 'Görünen ağ sayısı: {0}'
+    'ag.bagli_sinyal'         = ' · bağlı ağ sinyali: %{0}'
+    'ag.wifi_calisiyor'       = 'Wi-Fi çalışıyor, {0} ağ görünüyor'
+    'ag.wifi_bagli'           = 'Wi-Fi bir ağa bağlı'
+    'ag.sinyal_not'           = 'Sinyal: %{0}'
+    'ag.wifi_servis_yok'      = 'Wi-Fi adaptörü var; kablosuz ağ hizmeti (WLAN AutoConfig) çalışmıyor, ağ listesi alınamadı'
+    'ag.wifi_konum'           = 'Wi-Fi adaptörü açık; ağ listesi için Windows konum izni gerekiyor'
+    'ag.wifi_ag_yok'          = 'Wi-Fi adaptörü var, ancak çevrede ağ görünmedi'
+    'ag.wifi_ag_yok_not'      = 'Uçak modu veya Wi-Fi kapalı olabilir; görev çubuğundaki Wi-Fi simgesinden ağ listesi kontrol edilebilir.'
+    'ag.wifi_liste_yok'       = 'Wi-Fi adaptörü var; ağ listesi alınamadı'
+    'ag.not_simge'            = 'Görev çubuğundaki Wi-Fi simgesinden ağların listelenip listelenmediğine bakılabilir.'
+
+    # --- Bluetooth ---
+    'ag.bt_yok_masaustu'      = 'Bluetooth donanımı algılanmadı (masaüstü sistemlerde olağandır)'
+    'ag.bt_yok'               = 'Bluetooth donanımı algılanmadı'
+    'ag.bt_yok_not'           = 'Donanım yok, BIOS''ta kapatılmış ya da sürücüsü kurulu değil olabilir.'
+    'ag.bt_durum_calisiyor'   = 'çalışıyor'
+    'ag.bt_durum_sorunlu'     = 'sorunlu (aygıt hata kodu {0})'
+    'ag.bt_sayi'              = 'Bluetooth aygıt sayısı: {0}'
+    'ag.bt_sorunlu_sayi'      = ' · sorunlu aygıt: {0}'
+    'ag.bt_calisiyor'         = 'Bluetooth adaptörü çalışıyor: {0}'
+    'ag.bt_sorunlu'           = 'Bluetooth adaptörü sorunlu: {0}'
+    'ag.bt_sorunlu_not'       = 'Aygıt Yöneticisi hata kodu: {0} (22 = devre dışı bırakılmış, 28/10 = sürücü sorunu)'
+}

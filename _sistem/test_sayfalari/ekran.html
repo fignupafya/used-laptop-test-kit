@@ -4,7 +4,9 @@
 <meta charset="UTF-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ekran Testi</title>
+<title data-i18n="title">Ekran Testi</title>
+<script src="dil.js"></script>
+<script src="ortak_dil.js"></script>
 <script>
 /* Uyumluluk denetimi - bilerek eski (ES3) sözdizimiyle yazıldı */
 (function(){
@@ -32,9 +34,11 @@
       var el = document.getElementById('hata'); if(!el) return;
       var m = ''; if(err){ m = err.message ? err.message : String(err); }
       while(el.firstChild) el.removeChild(el.firstChild);
-      var b = document.createElement('b'); b.appendChild(document.createTextNode('Sayfada bir hata oluştu. '));
+      var en = false; try{ en = window.TTDil.dil === 'en'; }catch(e1){}
+      var b = document.createElement('b'); b.appendChild(document.createTextNode(en ? 'An error occurred on the page. ' : 'Sayfada bir hata oluştu. '));
       el.appendChild(b);
-      el.appendChild(document.createTextNode('Sayfayı yenileyin; sorun sürerse sayfayı Edge veya Chrome ile açın.' + (m ? ' (Ayrıntı: ' + m + ')' : '')));
+      el.appendChild(document.createTextNode(en ? 'Reload the page; if the problem persists, open it in Edge or Chrome.' + (m ? ' (Details: ' + m + ')' : '')
+        : 'Sayfayı yenileyin; sorun sürerse sayfayı Edge veya Chrome ile açın.' + (m ? ' (Ayrıntı: ' + m + ')' : '')));
       el.style.display = 'block';
     }catch(e){}
   };
@@ -88,45 +92,45 @@
 </style>
 </head>
 <body>
-<div class="unsup" id="unsup">Bu tarayıcı desteklenmiyor, sayfayı Edge veya Chrome ile aç.<small>Dosyaya sağ tıklayıp <b>Birlikte aç → Microsoft Edge</b> seçilebilir. JavaScript kapalıysa da bu mesaj görünür.</small></div>
-<div class="hata" id="hata" title="Kapatmak için tıklayın" onclick="this.style.display='none'"></div>
+<div class="unsup" id="unsup">Bu tarayıcı desteklenmiyor, sayfayı Edge veya Chrome ile aç.<small>Dosyaya sağ tıklayıp <b>Birlikte aç → Microsoft Edge</b> seçilebilir. JavaScript kapalıysa da bu mesaj görünür.</small><span lang="en" style="display:block;margin-top:12px">This browser is not supported; open the page in Edge or Chrome.<small>Right-click the file and choose <b>Open with → Microsoft Edge</b>. This message also appears if JavaScript is disabled.</small></span></div>
+<div class="hata" id="hata" title="Kapatmak için tıklayın" data-i18n-title="kapat" onclick="this.style.display='none'"></div>
 
 <div class="app">
 <div id="intro">
-  <h1>Ekran Testi</h1>
-  <p class="sub">Tam ekran düz renkler ve desenlerle panel kontrolü.</p>
+  <h1 data-i18n="title">Ekran Testi</h1>
+  <p class="sub" data-i18n="sub">Tam ekran düz renkler ve desenlerle panel kontrolü.</p>
 
   <div class="card">
-    <h2>Kullanım</h2>
+    <h2 data-i18n="kullanim">Kullanım</h2>
     <ul>
-      <li>Tam ekran için <kbd>F11</kbd> tuşuna basın veya aşağıdaki <b>Tam ekran</b> düğmesini kullanın.</li>
-      <li>Sonraki adım: <b>fare tıklaması</b>, <kbd>Boşluk</kbd> veya <kbd>→</kbd></li>
-      <li>Önceki adım: <kbd>←</kbd> veya sağ tık</li>
-      <li>Bu açıklamalara dönmek için: <kbd>Esc</kbd> (son adımda bir kez daha tıklamak da açıklamalara döner)</li>
-      <li>İşaret koymak için: <kbd>Shift</kbd> + tıklama (şüpheli pikselin yerini işaretler). <kbd>C</kbd> işaretleri temizler.</li>
-      <li>Dokunmatik ekranda: <b>dokunma</b> sonraki adım, <b>iki parmakla dokunma</b> veya <b>basılı tutma</b> önceki adım.</li>
+      <li data-i18n="k0">Tam ekran için <kbd>F11</kbd> tuşuna basın veya aşağıdaki <b>Tam ekran</b> düğmesini kullanın.</li>
+      <li data-i18n="k1">Sonraki adım: <b>fare tıklaması</b>, <kbd>Boşluk</kbd> veya <kbd>→</kbd></li>
+      <li data-i18n="k2">Önceki adım: <kbd>←</kbd> veya sağ tık</li>
+      <li data-i18n="k3">Bu açıklamalara dönmek için: <kbd>Esc</kbd> (son adımda bir kez daha tıklamak da açıklamalara döner)</li>
+      <li data-i18n="k4">İşaret koymak için: <kbd>Shift</kbd> + tıklama (şüpheli pikselin yerini işaretler). <kbd>C</kbd> işaretleri temizler.</li>
+      <li data-i18n="k5">Dokunmatik ekranda: <b>dokunma</b> sonraki adım, <b>iki parmakla dokunma</b> veya <b>basılı tutma</b> önceki adım.</li>
     </ul>
   </div>
 
   <div class="card">
-    <h2>Neye bakılır?</h2>
+    <h2 data-i18n="bak">Neye bakılır?</h2>
     <ul>
-      <li><b>Düz renkler:</b> hiç yanmayan (siyah) veya hep yanan (renkli) noktalar, lekeler, renk tonu farkları.</li>
-      <li><b>Geçişler:</b> belirgin bantlanma / basamaklanma, renk kayması.</li>
-      <li><b>İnce desen:</b> netlik, titreşim, bulanık bölgeler.</li>
-      <li><b>Neredeyse siyah ekran:</b> kenarlardan ışık sızması, bulut görünümü (ortamı karartmak faydalı olur).</li>
-      <li>Ekrana farklı açılardan da bakın; kapağı hafifçe oynatarak görüntüde kesilme olup olmadığını izleyin.</li>
+      <li data-i18n="b0"><b>Düz renkler:</b> hiç yanmayan (siyah) veya hep yanan (renkli) noktalar, lekeler, renk tonu farkları.</li>
+      <li data-i18n="b1"><b>Geçişler:</b> belirgin bantlanma / basamaklanma, renk kayması.</li>
+      <li data-i18n="b2"><b>İnce desen:</b> netlik, titreşim, bulanık bölgeler.</li>
+      <li data-i18n="b3"><b>Neredeyse siyah ekran:</b> kenarlardan ışık sızması, bulut görünümü (ortamı karartmak faydalı olur).</li>
+      <li data-i18n="b4">Ekrana farklı açılardan da bakın; kapağı hafifçe oynatarak görüntüde kesilme olup olmadığını izleyin.</li>
     </ul>
   </div>
 
   <div class="card">
-    <h2>Adımlar</h2>
+    <h2 data-i18n="adimlar">Adımlar</h2>
     <div class="steps" id="stepList"></div>
   </div>
 
   <div class="btns">
-    <button class="primary" id="startBtn">Testi başlat</button>
-    <button id="fsBtn">Tam ekran</button>
+    <button class="primary" id="startBtn" data-i18n="basla">Testi başlat</button>
+    <button id="fsBtn" data-i18n="tamEkran">Tam ekran</button>
   </div>
   <p class="note" id="fsNote"></p>
 </div>
@@ -141,37 +145,81 @@
   if(!window.sayfaDestekli) return;
 
   function init(){
+    // Dil: Türkçe sabit metinler HTML'de; burada yalnızca İngilizceleri ve koddan yazılan metinler var
+    var D = window.TTDil || null;
+    var M = {
+      tr: {
+        sonAdim: 'Son adım. Açıklamalara dönmek için Esc veya bir kez daha tıklayın',
+        isaretEklendi: 'İşaret eklendi (C ile temizle)',
+        isaretTemiz: 'İşaretler temizlendi',
+        fsYok: 'Tarayıcı bu özelliği desteklemiyor; F11 tuşunu kullanın.',
+        fsHata: 'Tam ekran açılamadı; F11 tuşunu kullanın.'
+      },
+      en: {
+        title: 'Display Test',
+        sub: 'Check the panel with full-screen solid colors and patterns.',
+        kullanim: 'How to use',
+        k0: 'Press <kbd>F11</kbd> for full screen, or use the <b>Full screen</b> button below.',
+        k1: 'Next step: <b>mouse click</b>, <kbd>Space</kbd> or <kbd>→</kbd>',
+        k2: 'Previous step: <kbd>←</kbd> or right-click',
+        k3: 'Back to these instructions: <kbd>Esc</kbd> (on the last step, one more click also returns here)',
+        k4: 'To place a marker: <kbd>Shift</kbd> + click (marks the position of a suspicious pixel). <kbd>C</kbd> clears the markers.',
+        k5: 'On a touch screen: <b>tap</b> for the next step, <b>two-finger tap</b> or <b>long press</b> for the previous step.',
+        bak: 'What to look for',
+        b0: '<b>Solid colors:</b> dots that never light up (black) or are always lit (colored), blotches, tint differences.',
+        b1: '<b>Gradients:</b> visible banding / stepping, color shifts.',
+        b2: '<b>Fine patterns:</b> sharpness, flicker, blurry areas.',
+        b3: '<b>Near-black screen:</b> light bleeding from the edges, clouding (darkening the room helps).',
+        b4: 'Also look at the screen from different angles; move the lid gently and watch whether the image cuts out.',
+        adimlar: 'Steps',
+        basla: 'Start test',
+        tamEkran: 'Full screen',
+        sonAdim: 'Last step. Press Esc or click once more to return to the instructions',
+        isaretEklendi: 'Marker added (C to clear)',
+        isaretTemiz: 'Markers cleared',
+        fsYok: 'This browser does not support this feature; press F11.',
+        fsHata: 'Could not switch to full screen; press F11.'
+      }
+    };
+    function dil(){ return D ? D.dil : 'tr'; }
+    function T(k){ return D ? D.metin(M, k) : M.tr[k]; }
+
     var steps = [
-      {n:'Siyah', bg:'#000000'},
-      {n:'Beyaz', bg:'#ffffff'},
-      {n:'Kırmızı', bg:'#ff0000'},
-      {n:'Yeşil', bg:'#00ff00'},
-      {n:'Mavi', bg:'#0000ff'},
-      {n:'Camgöbeği', bg:'#00ffff'},
-      {n:'Macenta', bg:'#ff00ff'},
-      {n:'Sarı', bg:'#ffff00'},
-      {n:'%50 Gri', bg:'#808080'},
-      {n:'Yatay geçiş (siyah-beyaz)', bg:'linear-gradient(to right,#000,#fff)'},
-      {n:'Dikey geçiş (siyah-beyaz)', bg:'linear-gradient(to bottom,#000,#fff)'},
-      {n:'Renk geçişi (yatay)', bg:'linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)'},
-      {n:'Kırmızı / yeşil / mavi geçiş', bg:'linear-gradient(to bottom,#000 0%,#f00 33.3%,#000 33.4%,#0f0 66.6%,#000 66.7%,#00f 100%)'},
-      {n:'İnce dama deseni (1 piksel)', pattern:'checker'},
-      {n:'İnce ızgara (1 piksel)', pattern:'grid'},
-      {n:'Neredeyse siyah (ışık sızması)', bg:'#050505'}
+      {n:'Siyah', en:'Black', bg:'#000000'},
+      {n:'Beyaz', en:'White', bg:'#ffffff'},
+      {n:'Kırmızı', en:'Red', bg:'#ff0000'},
+      {n:'Yeşil', en:'Green', bg:'#00ff00'},
+      {n:'Mavi', en:'Blue', bg:'#0000ff'},
+      {n:'Camgöbeği', en:'Cyan', bg:'#00ffff'},
+      {n:'Macenta', en:'Magenta', bg:'#ff00ff'},
+      {n:'Sarı', en:'Yellow', bg:'#ffff00'},
+      {n:'%50 Gri', en:'50% Gray', bg:'#808080'},
+      {n:'Yatay geçiş (siyah-beyaz)', en:'Horizontal gradient (black-white)', bg:'linear-gradient(to right,#000,#fff)'},
+      {n:'Dikey geçiş (siyah-beyaz)', en:'Vertical gradient (black-white)', bg:'linear-gradient(to bottom,#000,#fff)'},
+      {n:'Renk geçişi (yatay)', en:'Color gradient (horizontal)', bg:'linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)'},
+      {n:'Kırmızı / yeşil / mavi geçiş', en:'Red / green / blue gradient', bg:'linear-gradient(to bottom,#000 0%,#f00 33.3%,#000 33.4%,#0f0 66.6%,#000 66.7%,#00f 100%)'},
+      {n:'İnce dama deseni (1 piksel)', en:'Fine checkerboard (1 pixel)', pattern:'checker'},
+      {n:'İnce ızgara (1 piksel)', en:'Fine grid (1 pixel)', pattern:'grid'},
+      {n:'Neredeyse siyah (ışık sızması)', en:'Near black (light bleed)', bg:'#050505'}
     ];
+    function ad(s){ return dil() === 'en' ? s.en : s.n; }
 
     var stage = document.getElementById('stage');
     var pat = document.getElementById('pat');
     var intro = document.getElementById('intro');
     var ind = document.getElementById('ind');
     var list = document.getElementById('stepList');
-    var idx = -1, indTimer = null, atEnd = false, lastTouchGesture = 0, longPressTimer = null, touchStart = null;
+    var idx = -1, indTimer = null, atEnd = false, lastTouchGesture = 0, longPressTimer = null, touchStart = null, noteKey = '';
 
-    steps.forEach(function(s,i){
-      var d = document.createElement('div');
-      d.textContent = (i+1) + '. ' + s.n;
-      list.appendChild(d);
-    });
+    function renderList(){
+      list.innerHTML = '';
+      steps.forEach(function(s,i){
+        var d = document.createElement('div');
+        d.textContent = (i+1) + '. ' + ad(s);
+        list.appendChild(d);
+      });
+    }
+    renderList();
 
     // 2x2 piksellik desen karosu
     function tile(kind){
@@ -235,13 +283,14 @@
     function renderWithInd(){
       render();
       atEnd = false;
-      showInd((idx+1) + ' / ' + steps.length + ' — ' + steps[idx].n);
+      showInd((idx+1) + ' / ' + steps.length + ' — ' + ad(steps[idx]));
     }
 
     function start(i){
       idx = (typeof i === 'number') ? i : 0;
       intro.style.display = 'none';
       stage.classList.add('on');
+      if(D) D.gizle(true);
       document.body.style.cursor = 'none';
       renderWithInd();
     }
@@ -250,6 +299,7 @@
       stage.classList.remove('on');
       pat.style.display = 'none';
       intro.style.display = '';
+      if(D) D.gizle(false);
       document.body.style.cursor = '';
       ind.classList.remove('show');
     }
@@ -257,7 +307,7 @@
       if(idx < 0){ start(0); return; }
       if(idx < steps.length - 1){ idx++; renderWithInd(); }
       else if(atEnd){ exitFullscreen(); stop(); }
-      else { atEnd = true; showInd('Son adım. Açıklamalara dönmek için Esc veya bir kez daha tıklayın'); }
+      else { atEnd = true; showInd(T('sonAdim')); }
     }
     function prev(){
       if(idx > 0){ idx--; renderWithInd(); }
@@ -266,15 +316,15 @@
     function fsElement(){
       return document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement || null;
     }
-    function note(t){ document.getElementById('fsNote').textContent = t; }
+    function note(k){ noteKey = k; document.getElementById('fsNote').textContent = k ? T(k) : ''; }
     function goFullscreen(){
       var el = document.documentElement;
       var fn = el.requestFullscreen || el.webkitRequestFullscreen || el.webkitRequestFullScreen || el.mozRequestFullScreen || el.msRequestFullscreen;
-      if(!fn){ note('Tarayıcı bu özelliği desteklemiyor; F11 tuşunu kullanın.'); return; }
+      if(!fn){ note('fsYok'); return; }
       try{
         var p = fn.call(el);
-        if(p && typeof p.then === 'function'){ p.then(null, function(){ note('Tam ekran açılamadı; F11 tuşunu kullanın.'); }); }
-      }catch(e){ note('Tam ekran açılamadı; F11 tuşunu kullanın.'); }
+        if(p && typeof p.then === 'function'){ p.then(null, function(){ note('fsHata'); }); }
+      }catch(e){ note('fsHata'); }
     }
     function exitFullscreen(){
       if(!fsElement()) return;
@@ -299,7 +349,7 @@
         m.style.left = e.clientX + 'px';
         m.style.top = e.clientY + 'px';
         document.body.appendChild(m);
-        showInd('İşaret eklendi (C ile temizle)');
+        showInd(T('isaretEklendi'));
         return;
       }
       next();
@@ -353,7 +403,7 @@
       if(k === ' ' || k === 'Spacebar' || k === 'ArrowRight' || k === 'Right' || k === 'PageDown' || k === 'Enter'){ e.preventDefault(); next(); }
       else if(k === 'ArrowLeft' || k === 'Left' || k === 'PageUp' || k === 'Backspace'){ e.preventDefault(); prev(); }
       else if(k === 'Escape' || k === 'Esc'){ stop(); }
-      else if(k === 'c' || k === 'C'){ clearMarks(); showInd('İşaretler temizlendi'); }
+      else if(k === 'c' || k === 'C'){ clearMarks(); showInd(T('isaretTemiz')); }
     });
 
     // Tam ekrandan Esc ile çıkıldığında da açıklamalara dön
@@ -366,6 +416,9 @@
       clearTimeout(rt);
       rt = setTimeout(function(){ if(idx >= 0) render(); }, 120);
     });
+
+    // Dil düğmesi: sabit metinleri ortak_dil.js değiştirir, koddan yazılanlar burada yenilenir
+    if(D) D.kur(M.en, function(){ renderList(); note(noteKey); });
   }
 
   try{ init(); }catch(e){ window.sayfaHatasi(e); }

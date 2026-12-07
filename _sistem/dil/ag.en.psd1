@@ -1,0 +1,43 @@
+﻿# ag.ps1 - English strings (UTF-8 BOM). {0}, {1} ... are format placeholders.
+@{
+    'ag.algilanmadi'          = 'not detected'
+    'ag.etiket_adaptor'       = 'Adapter'
+    'ag.etiket_durum'         = 'Status'
+    'ag.etiket_sinyal'        = 'Signal'
+    'ag.yuzde'                = '{0}%'
+
+    # --- Wi-Fi ---
+    'ag.wifi_yok_masaustu'    = 'No Wi-Fi adapter detected (normal for desktop systems)'
+    'ag.wifi_yok'             = 'No Wi-Fi adapter detected'
+    'ag.wifi_yok_not'         = 'The Wi-Fi card may be missing, disabled in the BIOS, or its driver may not be installed.'
+    'ag.wifi_surucu_hatali'   = 'Network device with a non-working driver: {0}'
+    'ag.durum_bagli'          = 'connected'
+    'ag.durum_acik'           = 'on, not connected'
+    'ag.durum_devre_disi'     = 'disabled'
+    'ag.durum_bilinmiyor'     = 'unknown'
+    'ag.wifi_devre_disi'      = 'Wi-Fi adapter is disabled: {0}'
+    'ag.wifi_devre_disi_not'  = 'It can be turned on in Settings > Network & internet and tested again.'
+    'ag.ag_sayisi'            = 'Visible networks: {0}'
+    'ag.bagli_sinyal'         = ' · connected network signal: {0}%'
+    'ag.wifi_calisiyor'       = 'Wi-Fi is working; visible networks: {0}'
+    'ag.wifi_bagli'           = 'Wi-Fi is connected to a network'
+    'ag.sinyal_not'           = 'Signal: {0}%'
+    'ag.wifi_servis_yok'      = 'Wi-Fi adapter present; the WLAN AutoConfig service is not running, so the network list could not be retrieved'
+    'ag.wifi_konum'           = 'Wi-Fi adapter is on; Windows location permission is required for the network list'
+    'ag.wifi_ag_yok'          = 'Wi-Fi adapter present, but no networks are visible nearby'
+    'ag.wifi_ag_yok_not'      = 'Airplane mode or Wi-Fi may be off; check the network list from the Wi-Fi icon on the taskbar.'
+    'ag.wifi_liste_yok'       = 'Wi-Fi adapter present; the network list could not be retrieved'
+    'ag.not_simge'            = 'You can check whether networks are listed from the Wi-Fi icon on the taskbar.'
+
+    # --- Bluetooth ---
+    'ag.bt_yok_masaustu'      = 'No Bluetooth hardware detected (normal for desktop systems)'
+    'ag.bt_yok'               = 'No Bluetooth hardware detected'
+    'ag.bt_yok_not'           = 'The hardware may be missing, disabled in the BIOS, or its driver may not be installed.'
+    'ag.bt_durum_calisiyor'   = 'working'
+    'ag.bt_durum_sorunlu'     = 'problem (device error code {0})'
+    'ag.bt_sayi'              = 'Bluetooth devices: {0}'
+    'ag.bt_sorunlu_sayi'      = ' · devices with problems: {0}'
+    'ag.bt_calisiyor'         = 'Bluetooth adapter is working: {0}'
+    'ag.bt_sorunlu'           = 'Bluetooth adapter has a problem: {0}'
+    'ag.bt_sorunlu_not'       = 'Device Manager error code: {0} (22 = disabled, 28/10 = driver problem)'
+}

@@ -4,7 +4,9 @@
 <meta charset="UTF-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hoparlör Testi</title>
+<title data-i18n="title">Hoparlör Testi</title>
+<script src="dil.js"></script>
+<script src="ortak_dil.js"></script>
 <script>
 /* Uyumluluk denetimi - bilerek eski (ES3) sözdizimiyle yazıldı */
 (function(){
@@ -32,9 +34,11 @@
       var el = document.getElementById('hata'); if(!el) return;
       var m = ''; if(err){ m = err.message ? err.message : String(err); }
       while(el.firstChild) el.removeChild(el.firstChild);
-      var b = document.createElement('b'); b.appendChild(document.createTextNode('Sayfada bir hata oluştu. '));
+      var en = false; try{ en = window.TTDil.dil === 'en'; }catch(e1){}
+      var b = document.createElement('b'); b.appendChild(document.createTextNode(en ? 'An error occurred on the page. ' : 'Sayfada bir hata oluştu. '));
       el.appendChild(b);
-      el.appendChild(document.createTextNode('Sayfayı yenileyin; sorun sürerse sayfayı Edge veya Chrome ile açın.' + (m ? ' (Ayrıntı: ' + m + ')' : '')));
+      el.appendChild(document.createTextNode(en ? 'Reload the page; if the problem persists, open it in Edge or Chrome.' + (m ? ' (Details: ' + m + ')' : '')
+        : 'Sayfayı yenileyin; sorun sürerse sayfayı Edge veya Chrome ile açın.' + (m ? ' (Ayrıntı: ' + m + ')' : '')));
       el.style.display = 'block';
     }catch(e){}
   };
@@ -92,55 +96,55 @@
 </style>
 </head>
 <body>
-<div class="unsup" id="unsup">Bu tarayıcı desteklenmiyor, sayfayı Edge veya Chrome ile aç.<small>Dosyaya sağ tıklayıp <b>Birlikte aç → Microsoft Edge</b> seçilebilir. JavaScript kapalıysa da bu mesaj görünür.</small></div>
-<div class="hata" id="hata" title="Kapatmak için tıklayın" onclick="this.style.display='none'"></div>
+<div class="unsup" id="unsup">Bu tarayıcı desteklenmiyor, sayfayı Edge veya Chrome ile aç.<small>Dosyaya sağ tıklayıp <b>Birlikte aç → Microsoft Edge</b> seçilebilir. JavaScript kapalıysa da bu mesaj görünür.</small><span lang="en" style="display:block;margin-top:12px">This browser is not supported; open the page in Edge or Chrome.<small>Right-click the file and choose <b>Open with → Microsoft Edge</b>. This message also appears if JavaScript is disabled.</small></span></div>
+<div class="hata" id="hata" title="Kapatmak için tıklayın" data-i18n-title="kapat" onclick="this.style.display='none'"></div>
 <div class="wrap app">
-  <h1>Hoparlör Testi</h1>
-  <p class="sub">Sesler tarayıcıda üretilir; ses dosyası gerekmez. Önce sistem ses seviyesini orta düzeye getirin.</p>
+  <h1 data-i18n="title">Hoparlör Testi</h1>
+  <p class="sub" data-i18n="sub">Sesler tarayıcıda üretilir; ses dosyası gerekmez. Önce sistem ses seviyesini orta düzeye getirin.</p>
 
   <div class="card">
     <div class="spk">
-      <div class="sp" id="spL"><div class="cone"></div><span>Sol hoparlör</span></div>
-      <div class="sp" id="spR"><div class="cone"></div><span>Sağ hoparlör</span></div>
+      <div class="sp" id="spL"><div class="cone"></div><span data-i18n="spL">Sol hoparlör</span></div>
+      <div class="sp" id="spR"><div class="cone"></div><span data-i18n="spR">Sağ hoparlör</span></div>
     </div>
     <div class="status" id="status">Hazır</div>
     <div class="freq" id="freq"></div>
   </div>
 
   <div class="card">
-    <h2>Testler</h2>
+    <h2 data-i18n="testler">Testler</h2>
     <div class="btns">
-      <button data-act="left">Sol kanal</button>
-      <button data-act="right">Sağ kanal</button>
-      <button data-act="both">İki kanal</button>
-      <button data-act="alt">Sol / sağ dönüşümlü</button>
-      <button data-act="sweep">Frekans taraması 100 Hz → 10 kHz</button>
-      <button data-act="bass">Bas tonu (60 Hz)</button>
+      <button data-act="left" data-i18n="b_left">Sol kanal</button>
+      <button data-act="right" data-i18n="b_right">Sağ kanal</button>
+      <button data-act="both" data-i18n="b_both">İki kanal</button>
+      <button data-act="alt" data-i18n="b_alt">Sol / sağ dönüşümlü</button>
+      <button data-act="sweep" data-i18n="b_sweep">Frekans taraması 100 Hz → 10 kHz</button>
+      <button data-act="bass" data-i18n="b_bass">Bas tonu (60 Hz)</button>
     </div>
-    <button class="stop" id="stopBtn">Durdur</button>
+    <button class="stop" id="stopBtn" data-i18n="durdur">Durdur</button>
   </div>
 
   <div class="card">
-    <h2>Ses seviyesi</h2>
+    <h2 data-i18n="seviye">Ses seviyesi</h2>
     <div class="vol">
-      <span>Düşük</span>
+      <span data-i18n="dusuk">Düşük</span>
       <input type="range" id="vol" min="0" max="100" value="40">
-      <span>Yüksek</span>
+      <span data-i18n="yuksek">Yüksek</span>
       <b id="volTxt">%40</b>
     </div>
-    <p class="hint">Cızırtı ve titreşim kontrolü için seviyeyi kademeli artırın. Sistem ses seviyesi de sonucu etkiler.</p>
+    <p class="hint" data-i18n="volHint">Cızırtı ve titreşim kontrolü için seviyeyi kademeli artırın. Sistem ses seviyesi de sonucu etkiler.</p>
   </div>
 
   <div class="card">
-    <h2>Neye bakılır?</h2>
+    <h2 data-i18n="bak">Neye bakılır?</h2>
     <ul>
-      <li>Sol kanal yalnızca soldan, sağ kanal yalnızca sağdan geliyor mu?</li>
-      <li>İki hoparlörün ses düzeyi birbirine yakın mı?</li>
-      <li>Frekans taramasında belirli bir noktada cızırtı, vızıltı veya kasa titreşimi oluşuyor mu?</li>
-      <li>Bas tonunda boğuk çatlama veya tıkırtı var mı?</li>
-      <li>Kulaklık girişi varsa kulaklık takıp aynı testleri tekrarlayın.</li>
+      <li data-i18n="b0">Sol kanal yalnızca soldan, sağ kanal yalnızca sağdan geliyor mu?</li>
+      <li data-i18n="b1">İki hoparlörün ses düzeyi birbirine yakın mı?</li>
+      <li data-i18n="b2">Frekans taramasında belirli bir noktada cızırtı, vızıltı veya kasa titreşimi oluşuyor mu?</li>
+      <li data-i18n="b3">Bas tonunda boğuk çatlama veya tıkırtı var mı?</li>
+      <li data-i18n="b4">Kulaklık girişi varsa kulaklık takıp aynı testleri tekrarlayın.</li>
     </ul>
-    <p class="hint">Not: Bazı ince dizüstülerde hoparlörler tek kanallı (mono) çalışır veya birbirine çok yakındır; bu durumda sol/sağ ayrımı belirgin olmayabilir. Kanal ayrımını kulaklıkla kontrol etmek daha güvenilirdir.</p>
+    <p class="hint" data-i18n="monoNot">Not: Bazı ince dizüstülerde hoparlörler tek kanallı (mono) çalışır veya birbirine çok yakındır; bu durumda sol/sağ ayrımı belirgin olmayabilir. Kanal ayrımını kulaklıkla kontrol etmek daha güvenilirdir.</p>
   </div>
   <p class="hint err" id="err"></p>
 </div>
@@ -151,6 +155,73 @@
   if(!window.sayfaDestekli) return;
 
   function init(){
+    // Dil: Türkçe sabit metinler HTML'de; burada yalnızca İngilizceleri ve koddan yazılan metinler var
+    var D = window.TTDil || null;
+    var M = {
+      tr: {
+        hazir: 'Hazır',
+        solCalar: 'Çalıyor: Sol kanal',
+        sagCalar: 'Çalıyor: Sağ kanal',
+        ikiCalar: 'Çalıyor: İki kanal',
+        donCalar: 'Çalıyor: Sol / sağ dönüşümlü',
+        taramaCalar: 'Çalıyor: Frekans taraması (iki kanal)',
+        taramaBitti: 'Tarama tamamlandı',
+        basCalar: 'Çalıyor: Bas tonu (iki kanal)',
+        yuzde: '%{v}',
+        acYok: 'Bu tarayıcı Web Audio API desteklemiyor. Sayfayı Edge veya Chrome ile açın.',
+        acHata: 'Ses sistemi başlatılamadı: {m}. Bir ses çıkış aygıtı bağlı mı kontrol edin.',
+        mono: 'Ses çıkışı tek kanal (mono) görünüyor: sol/sağ testleri iki hoparlörden de aynı duyulabilir.',
+        henuzYok: 'Tarayıcı sesi henüz başlatmadı; düğmeye bir kez daha tıklayın.',
+        baslamadi: 'Tarayıcı sesi başlatmadı; düğmeye bir kez daha tıklayın.',
+        calmadi: 'Ses çalınamadı: {m}'
+      },
+      en: {
+        title: 'Speaker Test',
+        sub: 'Sounds are generated in the browser; no audio files are needed. First set the system volume to a medium level.',
+        spL: 'Left speaker',
+        spR: 'Right speaker',
+        testler: 'Tests',
+        b_left: 'Left channel',
+        b_right: 'Right channel',
+        b_both: 'Both channels',
+        b_alt: 'Alternate left / right',
+        b_sweep: 'Frequency sweep 100 Hz → 10 kHz',
+        b_bass: 'Bass tone (60 Hz)',
+        durdur: 'Stop',
+        seviye: 'Volume',
+        dusuk: 'Low',
+        yuksek: 'High',
+        volHint: 'Raise the level gradually to check for crackling and vibration. The system volume also affects the result.',
+        bak: 'What to look for',
+        b0: 'Does the left channel come only from the left and the right channel only from the right?',
+        b1: 'Are both speakers at a similar volume?',
+        b2: 'During the frequency sweep, is there crackling, buzzing or case vibration at any point?',
+        b3: 'Is there muffled cracking or rattling on the bass tone?',
+        b4: 'If there is a headphone jack, plug in headphones and repeat the same tests.',
+        monoNot: 'Note: On some thin laptops the speakers work as a single channel (mono) or sit very close together, so the left/right separation may not be clear. Checking channel separation with headphones is more reliable.',
+        hazir: 'Ready',
+        solCalar: 'Playing: Left channel',
+        sagCalar: 'Playing: Right channel',
+        ikiCalar: 'Playing: Both channels',
+        donCalar: 'Playing: Alternating left / right',
+        taramaCalar: 'Playing: Frequency sweep (both channels)',
+        taramaBitti: 'Sweep complete',
+        basCalar: 'Playing: Bass tone (both channels)',
+        yuzde: '{v}%',
+        acYok: 'This browser does not support the Web Audio API. Open the page in Edge or Chrome.',
+        acHata: 'Could not start audio: {m}. Check that an audio output device is connected.',
+        mono: 'The audio output appears to be single-channel (mono): the left/right tests may sound the same from both speakers.',
+        henuzYok: 'The browser has not started audio yet; click the button once more.',
+        baslamadi: 'The browser did not start audio; click the button once more.',
+        calmadi: 'Could not play sound: {m}'
+      }
+    };
+    function T(k, v){ // ortak_dil.js yoksa da Türkçe ve şablonlu çalışır
+      if(D) return D.metin(M, k, v);
+      var s = M.tr[k];
+      return v ? String(s).replace(/\{(\w+)\}/g, function(a, b){ return v.hasOwnProperty(b) ? String(v[b]) : a; }) : s;
+    }
+
     var AC = window.AudioContext || window.webkitAudioContext;
     var ctx = null, master = null, current = null, timers = [], raf = 0, monoWarned = false;
     var spL = document.getElementById('spL'), spR = document.getElementById('spR');
@@ -159,10 +230,14 @@
     var errEl = document.getElementById('err');
     var raFn = window.requestAnimationFrame, caFn = window.cancelAnimationFrame || clearTimeout;
 
-    function setErr(text, kind){ errEl.textContent = text || ''; errEl.className = 'hint ' + (kind || 'err'); }
+    // Metinler anahtar olarak saklanır: dil değişince ekrandaki ileti / durum yeni dilde yeniden yazılır
+    var errSt = null, statusSt = 'hazir';
+    function setErr(k, kind, v){ errSt = k ? {k:k, kind:kind, v:v} : null; errEl.textContent = k ? T(k, v) : ''; errEl.className = 'hint ' + (kind || 'err'); }
+    function setStatus(k){ statusSt = k; statusEl.textContent = T(k); }
+    function volLabel(){ volTxt.textContent = T('yuzde', {v: volEl.value}); }
 
     if(!AC){
-      setErr('Bu tarayıcı Web Audio API desteklemiyor. Sayfayı Edge veya Chrome ile açın.');
+      setErr('acYok');
       Array.prototype.forEach.call(document.querySelectorAll('[data-act]'), function(b){ b.disabled = true; });
     }
 
@@ -173,14 +248,14 @@
       if(!AC) return false;
       if(!ctx){
         try{ ctx = new AC(); }
-        catch(e){ ctx = null; setErr('Ses sistemi başlatılamadı: ' + (e && e.message ? e.message : e) + '. Bir ses çıkış aygıtı bağlı mı kontrol edin.'); return false; }
+        catch(e){ ctx = null; setErr('acHata', null, {m: (e && e.message ? e.message : e)}); return false; }
         master = ctx.createGain();
         master.gain.value = volValue();
         master.connect(ctx.destination);
         try{
           if(!monoWarned && ctx.destination && ctx.destination.maxChannelCount === 1){
             monoWarned = true;
-            setErr('Ses çıkışı tek kanal (mono) görünüyor: sol/sağ testleri iki hoparlörden de aynı duyulabilir.', 'info');
+            setErr('mono', 'info');
           }
         }catch(e2){}
       }
@@ -189,8 +264,8 @@
           var p = ctx.resume();
           if(p && typeof p.then === 'function'){
             p.then(function(){
-              if(ctx && ctx.state === 'suspended') setErr('Tarayıcı sesi henüz başlatmadı; düğmeye bir kez daha tıklayın.');
-            }, function(){ setErr('Tarayıcı sesi başlatmadı; düğmeye bir kez daha tıklayın.'); });
+              if(ctx && ctx.state === 'suspended') setErr('henuzYok');
+            }, function(){ setErr('baslamadi'); });
           }
         }catch(e3){}
       }
@@ -198,12 +273,12 @@
     }
 
     volEl.addEventListener('input', function(){
-      volTxt.textContent = '%' + volEl.value;
+      volLabel();
       if(master && ctx){ try{ master.gain.setTargetAtTime(volValue(), ctx.currentTime, 0.03); }catch(e){ master.gain.value = volValue(); } }
     });
     // Eski tarayıcılar 'input' yerine yalnızca 'change' gönderebilir
     volEl.addEventListener('change', function(){
-      volTxt.textContent = '%' + volEl.value;
+      volLabel();
       if(master) master.gain.value = volValue();
     });
 
@@ -229,7 +304,7 @@
         setTimeout(function(){ try{ c.out.disconnect(); }catch(e3){} }, 200);
       }
       setSpk(false,false); setActive(null);
-      statusEl.textContent = 'Hazır'; freqEl.textContent = '';
+      setStatus('hazir'); freqEl.textContent = '';
     }
 
     // Kaydırıcı: StereoPannerNode varsa o, yoksa ChannelMerger ile eşit güçlü yönlendirme
@@ -276,20 +351,20 @@
     }
 
     var actions = {
-      left: function(){ if(!tone(440, -1)) return; setSpk(true,false); statusEl.textContent = 'Çalıyor: Sol kanal'; freqEl.textContent = '440 Hz'; },
-      right: function(){ if(!tone(440, 1)) return; setSpk(false,true); statusEl.textContent = 'Çalıyor: Sağ kanal'; freqEl.textContent = '440 Hz'; },
-      both: function(){ if(!tone(440, 0)) return; setSpk(true,true); statusEl.textContent = 'Çalıyor: İki kanal'; freqEl.textContent = '440 Hz'; },
+      left: function(){ if(!tone(440, -1)) return; setSpk(true,false); setStatus('solCalar'); freqEl.textContent = '440 Hz'; },
+      right: function(){ if(!tone(440, 1)) return; setSpk(false,true); setStatus('sagCalar'); freqEl.textContent = '440 Hz'; },
+      both: function(){ if(!tone(440, 0)) return; setSpk(true,true); setStatus('ikiCalar'); freqEl.textContent = '440 Hz'; },
       alt: function(){
         if(!tone(523, -1)) return;
         var side = -1;
-        statusEl.textContent = 'Çalıyor: Sol / sağ dönüşümlü';
+        setStatus('donCalar');
         freqEl.textContent = '523 Hz';
         setSpk(true,false);
         (function loop(){
           timers.push(setTimeout(function(){
             if(!current) return;
             side = -side; panTo(side);
-            statusEl.textContent = 'Çalıyor: ' + (side < 0 ? 'Sol' : 'Sağ') + ' kanal';
+            setStatus(side < 0 ? 'solCalar' : 'sagCalar');
             loop();
           }, 900));
         })();
@@ -304,19 +379,19 @@
         c.env.gain.linearRampToValueAtTime(0, t0 + dur);
         c.osc.stop(t0 + dur + 0.05);
         setSpk(true,true);
-        statusEl.textContent = 'Çalıyor: Frekans taraması (iki kanal)';
+        setStatus('taramaCalar');
         var lastTxt = '';
         (function upd(){
           if(!current || current !== c) return;
           var el = ctx.currentTime - t0;
-          if(el >= dur){ stop(); statusEl.textContent = 'Tarama tamamlandı'; return; }
+          if(el >= dur){ stop(); setStatus('taramaBitti'); return; }
           var f = f0 * Math.pow(f1 / f0, Math.max(0, el) / dur);
           var txt = (f >= 1000 ? (f / 1000).toFixed(1) + ' kHz' : Math.round(f) + ' Hz');
           if(txt !== lastTxt){ freqEl.textContent = txt; lastTxt = txt; }
           raf = raFn(upd);
         })();
       },
-      bass: function(){ if(!tone(60, 0)) return; setSpk(true,true); statusEl.textContent = 'Çalıyor: Bas tonu (iki kanal)'; freqEl.textContent = '60 Hz'; }
+      bass: function(){ if(!tone(60, 0)) return; setSpk(true,true); setStatus('basCalar'); freqEl.textContent = '60 Hz'; }
     };
 
     Array.prototype.forEach.call(document.querySelectorAll('[data-act]'), function(b){
@@ -326,13 +401,21 @@
         stop();
         setActive(act);
         try{ actions[act](); }
-        catch(e){ stop(); setErr('Ses çalınamadı: ' + (e && e.message ? e.message : e)); }
+        catch(e){ stop(); setErr('calmadi', null, {m: (e && e.message ? e.message : e)}); }
       });
     });
     document.getElementById('stopBtn').addEventListener('click', stop);
     document.addEventListener('keydown', function(e){ if(e.key === 'Escape' || e.key === 'Esc') stop(); });
     // Sekme gizlenince / sayfadan çıkılınca sesi kes
     window.addEventListener('pagehide', stop);
+
+    // Dil düğmesi: sabit metinleri ortak_dil.js değiştirir, koddan yazılanlar burada yenilenir
+    function dilYenile(){
+      setStatus(statusSt);
+      volLabel();
+      if(errSt) setErr(errSt.k, errSt.kind, errSt.v);
+    }
+    if(D){ D.kur(M.en, dilYenile); if(D.dil !== 'tr') dilYenile(); }
   }
 
   try{ init(); }catch(e){ window.sayfaHatasi(e); }
