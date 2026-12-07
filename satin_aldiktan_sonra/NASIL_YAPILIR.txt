@@ -1,0 +1,96 @@
+﻿==============================================================
+  SATIN ALDIKTAN SONRA - EVDE YAPILACAK UZUN TESTLER
+==============================================================
+
+Bu testler uzun sürebilir; cihazı aldıktan sonra evde, acele
+etmeden yapın. Bulunan bir sorun varsa iade / garanti süresi
+dolmadan satıcı veya servis ile iletişime geçebilirsiniz.
+
+
+1) BELLEK (RAM) TESTİ - MemTest86
+---------------------------------
+Bu klasördeki MemTest86\ klasöründe PassMark MemTest86'nın USB
+görüntüsü ve imageUSB.exe programı bulunur.
+
+DİKKAT: Bu işlem için AYRI bir USB bellek kullanın. Yazma işlemi
+o USB bellekteki TÜM VERİLERİ SİLER. Araç setinin bulunduğu USB'yi
+kesinlikle seçmeyin.
+
+  a. Boş (silinmesi sorun olmayan) bir USB bellek takın.
+  b. MemTest86\ klasöründeki imageUSB.exe'yi yönetici olarak çalıştırın.
+  c. Listeden SADECE o boş USB belleği işaretleyin.
+  d. Görüntü dosyası olarak klasördeki .img dosyasını seçin
+     (ör. memtest86-usb.img) ve "Write" ile yazdırın.
+  e. Bilgisayarı yeniden başlatın ve açılışta önyükleme (boot)
+     menüsü tuşuna basın. Markaya göre genellikle:
+        Dell / Lenovo / Acer / Toshiba : F12
+        HP                             : F9 (veya Esc, ardından F9)
+        Asus                           : Esc veya F8
+        MSI                            : F11
+        Lenovo (bazı modeller)         : Novo düğmesi / F12
+  f. Listeden USB belleği seçin. MemTest86 kendiliğinden başlar.
+  g. En az 1 tam geçiş (Pass) tamamlanana kadar bekleyin.
+     Bellek miktarına göre bu birkaç saat sürebilir.
+  h. Beklenen sonuç: 0 hata (Errors: 0). Tek bir hata bile
+     bellekte sorun olduğunu gösterir.
+
+Not: Secure Boot açıkken USB'den açılmazsa BIOS'ta Secure Boot'u
+geçici olarak kapatıp test sonrasında tekrar açabilirsiniz.
+
+
+2) DİSK TAM YÜZEY TARAMASI (yalnızca mekanik HDD varsa)
+-------------------------------------------------------
+Cihazda dönen (mekanik) bir sabit disk varsa, araç setindeki
+araclar\Victoria\ klasöründeki Victoria programıyla tam yüzey
+taraması yapın.
+
+  a. Victoria'yı yönetici olarak çalıştırın.
+  b. Sağdaki listeden test edilecek diski seçin.
+  c. "Tests" sekmesinde "Verify" (salt okuma) modunu seçin.
+     "Write" veya "Erase" seçeneklerini KULLANMAYIN; veri siler.
+  d. "Scan" ile başlatın ve tarama bitene kadar bekleyin.
+  e. Kırmızı / turuncu bloklar ve "Err" sayısı sorun belirtisidir.
+     SMART sekmesinde "Reallocated Sectors" ve "Pending Sectors"
+     değerlerinin 0 olması beklenir.
+
+SSD'lerde yüzey taraması gerekmez; SMART / sağlık yüzdesi yeterlidir
+(Hızlı Tur raporunda yer alır).
+
+
+3) UZUN BATARYA TESTİ
+---------------------
+  a. Bataryayı %100'e kadar şarj edin.
+  b. Adaptörü çıkarın; ekran parlaklığını orta düzeye ayarlayın.
+  c. Normal kullanım yapın (web, video, ofis).
+  d. Başlangıç saatini not alın; batarya %5-10'a düşünce bitiş
+     saatini not alın.
+  e. Sonucu modelin yeni haldeki değeriyle kıyaslayın.
+  f. Ek olarak komut isteminde şu komut ayrıntılı rapor üretir:
+        powercfg /batteryreport
+     Rapordaki "Design Capacity" ile "Full Charge Capacity"
+     arasındaki fark batarya yıpranmasını gösterir.
+  g. Test sırasında ani kapanma veya yüzdede büyük sıçrama
+     olmamalıdır.
+
+
+4) TEMİZ WINDOWS KURULUMU (önerilir)
+------------------------------------
+Önceki sahibin yazılımlarından ve ayarlarından arınmak için
+temiz kurulum önerilir:
+  a. Önemli bir veriniz yoksa başka bir bilgisayarda Microsoft'un
+     resmi "Medya Oluşturma Aracı" ile kurulum USB'si hazırlayın.
+  b. Kurulumda tüm bölümleri silip temiz kurun.
+  c. Windows ürün anahtarı çoğu cihazda BIOS'ta kayıtlıdır ve
+     otomatik etkinleşir.
+  d. Kurulumdan sonra sürücüleri üreticinin destek sitesinden
+     (seri numarasıyla) indirin.
+
+
+5) BIOS GÜNCELLEMESİ
+--------------------
+  a. Üreticinin destek sitesine seri numarası veya model ile girin.
+  b. Yüklü BIOS sürümünü (BIOS ekranında veya Hızlı Tur raporunda)
+     sitedeki en güncel sürümle karşılaştırın.
+  c. Güncelleme yapacaksanız adaptör takılı ve batarya dolu olsun;
+     işlem sırasında cihazı kesinlikle kapatmayın.
+  d. Bu sırada garanti durumunu da sorgulayabilirsiniz.

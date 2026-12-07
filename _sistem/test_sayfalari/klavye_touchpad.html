@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Klavye ve Touchpad Testi</title>
+<script>
+/* Uyumluluk denetimi - bilerek eski (ES3) sözdizimiyle yazıldı */
+(function(){
+  var h = document.documentElement, ok = false;
+  try{
+    var c = window.CSS;
+    var css = !!(c && c.supports && (c.supports('--t', '0') || c.supports('(--t: 0)')));
+    ok = css && !!(window.Promise && window.addEventListener && document.querySelector && h.classList &&
+      Array.prototype.forEach && Object.keys && window.JSON && window.requestAnimationFrame);
+  }catch(e){ ok = false; }
+  if(ok){
+    h.className += ' ok';
+    try{ /* flex gap desteği (Chromium < 84 ve eski Edge'de yok) */
+      var f = document.createElement('div');
+      f.style.cssText = 'display:flex;flex-direction:column;row-gap:1px;position:absolute;visibility:hidden';
+      f.appendChild(document.createElement('div')); f.appendChild(document.createElement('div'));
+      h.appendChild(f);
+      if(f.scrollHeight !== 1) h.className += ' nogap';
+      h.removeChild(f);
+    }catch(e2){}
+  }
+  window.sayfaDestekli = ok;
+  window.sayfaHatasi = function(err){
+    try{
+      var el = document.getElementById('hata'); if(!el) return;
+      var m = ''; if(err){ m = err.message ? err.message : String(err); }
+      while(el.firstChild) el.removeChild(el.firstChild);
+      var b = document.createElement('b'); b.appendChild(document.createTextNode('Sayfada bir hata oluştu. '));
+      el.appendChild(b);
+      el.appendChild(document.createTextNode('Sayfayı yenileyin; sorun sürerse sayfayı Edge veya Chrome ile açın.' + (m ? ' (Ayrıntı: ' + m + ')' : '')));
+      el.style.display = 'block';
+    }catch(e){}
+  };
+  window.onerror = function(msg, src){
+    if(!ok) return;
+    if(msg && String(msg).indexOf('ResizeObserver') >= 0) return;
+    if(src && String(src).split('#')[0] !== String(location.href).split('#')[0]) return;
+    window.sayfaHatasi(msg);
+  };
+})();
+</script>
+<style>
+  :root{--bg:#0f141b;--card:#18202b;--line:#2a3544;--text:#e6edf3;--muted:#9aa7b4;--accent:#4ea1ff;--ok:#3ecf8e;--warn:#f5b942;--key:#222c39;}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#0f141b;background:var(--bg);color:#e6edf3;color:var(--text);font-family:"Segoe UI",system-ui,-apple-system,Arial,sans-serif;font-size:18px;line-height:1.45}
+  .wrap{max-width:1280px;margin:0 auto;padding:24px 20px 60px}
+  h1{font-size:1.9rem;margin:0 0 4px}
+  h2{font-size:1.25rem;margin:0 0 12px;color:var(--accent)}
+  .sub{color:var(--muted);margin:0 0 18px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:18px}
+  button{font:inherit;font-size:1rem;padding:9px 18px;border-radius:10px;border:1px solid var(--line);background:var(--key);color:var(--text);cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  .bar{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-bottom:14px}
+  .count{font-size:1.5rem;font-weight:700}
+  .count small{font-size:1rem;color:var(--muted);font-weight:400}
+  .progress{flex:1;min-width:180px;height:12px;background:#121922;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+  .progress i{display:block;height:100%;width:0;background:var(--ok);transition:width .2s}
+  label.chk{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.95rem;cursor:pointer}
+  label.chk input{width:18px;height:18px}
+  .lay{display:flex;align-items:center;gap:4px;color:var(--muted);font-size:.95rem}
+  .lay button{padding:6px 12px;font-size:.9rem}
+  .lay button.on{background:#163a5c;border-color:var(--accent);color:#fff}
+
+  .kbwrap{overflow-x:auto}
+  .kb{min-width:880px;display:flex;flex-direction:column;gap:6px;padding:14px;background:#0b1016;border-radius:12px;border:1px solid var(--line);-webkit-user-select:none;-ms-user-select:none;user-select:none}
+  .row{display:flex;gap:6px}
+  .k{flex:var(--w,1) 1 0;min-width:0;height:54px;border-radius:8px;background:var(--key);border:1px solid #334155;border-bottom-width:3px;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:15px;line-height:1.1;color:#cfd8e3;position:relative;transition:background .08s,border-color .08s;cursor:default;overflow:hidden;text-align:center;padding:2px}
+  .k .s{font-size:11px;color:var(--muted)}
+  .k.f{height:40px;font-size:13px}
+  .k.done{background:#14532d;border-color:#22c55e;color:#eafff2}
+  .k.done .s{color:#bbf7d0}
+  .k.down{background:#facc15 !important;border-color:#fde68a !important;color:#1a1a1a !important}
+  .k.down .s{color:#333 !important}
+  .k.na{opacity:.45;border-style:dashed;cursor:help}
+  .k.off{opacity:.25;text-decoration:line-through}
+  .col{flex:1 1 0;display:flex;flex-direction:column;gap:4px;min-width:0}
+  .col .k{height:25px;flex:none;font-size:12px}
+  .spacer{flex:var(--w,1) 1 0}
+  .extra{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .extra .k{flex:none;width:92px;height:44px;font-size:13px}
+  .numpad{display:none;margin-top:10px}
+  .numpad.on{display:grid;grid-template-columns:repeat(4,70px);gap:6px}
+  .numpad .k{height:44px}
+  html.nogap .bar>*,html.nogap .lay>*{margin-right:10px}
+  html.nogap .row>*,html.nogap .extra>*,html.nogap .log>*,html.nogap .untested>*{margin:0 6px 6px 0}
+  html.nogap .col>*{margin-bottom:4px}
+  .hint{color:var(--muted);font-size:.92rem;margin:10px 0 0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media (max-width:900px){.grid2{grid-template-columns:1fr}}
+  .log{display:flex;flex-wrap:wrap;gap:6px;min-height:40px}
+  .log span{background:#121922;border:1px solid var(--line);border-radius:6px;padding:3px 8px;font-size:.9rem}
+  .log span b{color:var(--accent);font-weight:600}
+  .untested{display:flex;flex-wrap:wrap;gap:6px;max-height:180px;overflow:auto}
+  .untested span{background:#2a1f10;border:1px solid #6b4f1d;color:#fcd9a0;border-radius:6px;padding:2px 8px;font-size:.9rem}
+  .allok{color:var(--ok);font-weight:600}
+
+  #pad{width:100%;height:360px;background:#0b1016;border:1px solid var(--line);border-radius:12px;display:block;touch-action:none;-ms-touch-action:none;cursor:crosshair}
+  @media (max-height:700px){#pad{height:260px}}
+  .ind{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-top:14px}
+  .ind div{padding:12px 14px;border-radius:10px;background:#121922;border:1px solid var(--line);color:var(--muted);display:flex;align-items:center;gap:10px}
+  .ind div::before{content:"";width:14px;height:14px;margin-right:2px;border-radius:50%;background:#3a4656;flex:none}
+  .ind div.ok{color:#eafff2;border-color:#22c55e;background:#123824}
+  .ind div.ok::before{background:var(--ok)}
+  .ind div.flash{box-shadow:0 0 0 2px #facc15 inset}
+  .focushint{display:none;position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:900;padding:10px 18px;border-radius:12px;background:#facc15;color:#1a1a1a;font-weight:600;box-shadow:0 4px 18px rgba(0,0,0,.5);pointer-events:none;max-width:92%;text-align:center}
+  .focushint.show{display:block}
+  /* Uyumluluk kutuları (değişkensiz renkler: eski tarayıcıda da okunur) */
+  .unsup{display:block;max-width:820px;margin:24px auto;padding:18px 22px;border:2px solid #f5b942;border-radius:12px;background:#2a1f10;color:#ffffff;font-family:"Segoe UI",Arial,sans-serif;font-size:20px;line-height:1.5}
+  .unsup small{display:block;margin-top:6px;font-size:15px;color:#e5d3b0}
+  html.ok .unsup{display:none}
+  .app{display:none}
+  html.ok .app{display:block}
+  .hata{display:none;position:fixed;left:12px;right:12px;top:12px;z-index:1000;max-width:900px;margin:0 auto;padding:14px 18px;border:2px solid #ef4444;border-radius:12px;background:#3a1616;color:#fecaca;font-family:"Segoe UI",Arial,sans-serif;font-size:17px;line-height:1.45;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="unsup" id="unsup">Bu tarayıcı desteklenmiyor, sayfayı Edge veya Chrome ile aç.<small>Dosyaya sağ tıklayıp <b>Birlikte aç → Microsoft Edge</b> seçilebilir. JavaScript kapalıysa da bu mesaj görünür.</small></div>
+<div class="hata" id="hata" title="Kapatmak için tıklayın" onclick="this.style.display='none'"></div>
+<div class="focushint" id="focusHint">Klavye testi için sayfanın herhangi bir yerine bir kez tıklayın.</div>
+<div class="wrap app">
+  <h1>Klavye ve Touchpad Testi</h1>
+  <p class="sub">Her tuşa en az bir kez basın. Basılı tuş <span style="color:#facc15">sarı</span>, test edilmiş tuş <span style="color:#3ecf8e">yeşil</span> görünür.</p>
+
+  <div class="card">
+    <h2>Klavye</h2>
+    <div class="bar">
+      <div class="count" id="count">0 / 0 <small>tuş test edildi</small></div>
+      <div class="progress"><i id="prog"></i></div>
+      <div class="lay" id="lay">Düzen:
+        <button data-lay="tr" class="on">TR Q</button>
+        <button data-lay="us">US</button>
+        <button data-lay="de">DE</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="npChk"> Sayısal tuş takımı var</label>
+      <button id="resetKb">Sıfırla</button>
+    </div>
+    <div class="kbwrap"><div class="kb" id="kb"></div></div>
+    <div class="extra" id="extra"></div>
+    <div class="numpad" id="numpad"></div>
+    <p class="hint">
+      Not: <b>Fn</b> tuşu ve bazı özel tuşlar (ses, parlaklık, kablosuz vb.) tarayıcıya sinyal göndermez; bunları işlevine bakarak kontrol edin (ör. Fn + parlaklık tuşu ile ekran parlaklığı değişiyor mu).
+      <b>Windows</b> tuşu Başlat menüsünü açabilir, <b>Print Screen</b> yalnızca bırakıldığında algılanır.
+      Cihazda bulunmayan bir tuşu sayımdan çıkarmak için o tuşa <b>çift tıklayın</b>.
+      Tuşlara tek tek basın: <b>Ctrl + W</b>, <b>Alt + F4</b> gibi birleşimleri tarayıcı engellemez ve pencere kapanabilir.
+      Düzen seçimi yalnızca tuş üzerindeki yazıları değiştirir; algılama tuşun fiziksel konumuna göre yapılır.
+    </p>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Son basılan tuşlar</h2>
+      <div class="log" id="log"><span style="color:#9aa7b4">Henüz tuşa basılmadı.</span></div>
+    </div>
+    <div class="card">
+      <h2>Test edilmeyen tuşlar</h2>
+      <div class="untested" id="untested"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Touchpad</h2>
+    <p class="sub" style="margin-bottom:12px">Parmağınızı alanın tamamında gezdirin: çizginin kesildiği veya imlecin takıldığı bölgeler varsa görünür. Ardından aşağıdaki hareketleri deneyin.</p>
+    <canvas id="pad"></canvas>
+    <div class="ind" id="ind">
+      <div data-t="move">İmleç hareketi</div>
+      <div data-t="left">Sol tık</div>
+      <div data-t="right">Sağ tık</div>
+      <div data-t="middle">Orta tık</div>
+      <div data-t="dbl">Çift tık</div>
+      <div data-t="drag">Basılı tutup sürükleme</div>
+      <div data-t="vscroll">Dikey kaydırma</div>
+      <div data-t="hscroll">Yatay kaydırma</div>
+      <div data-t="zoom">Yakınlaştırma (iki parmak)</div>
+    </div>
+    <div class="bar" style="margin:14px 0 0">
+      <button id="clearPad">Çizimi temizle</button>
+      <button id="resetPad">Göstergeleri sıfırla</button>
+    </div>
+    <p class="hint">Orta tık için touchpad'de üç parmakla dokunma ayarı gerekebilir; ayar yoksa bu adımın yanmaması normal olabilir. Yakınlaştırma, iki parmakla kıstırma hareketidir (Ctrl + tekerlek ile de algılanır).</p>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  if(!window.sayfaDestekli) return;
+
+  function init(){
+    // [code, ana etiket, ikincil etiket, genişlik(u), sınıf]
+    var R = [
+      [['Escape','Esc'],['F1','F1'],['F2','F2'],['F3','F3'],['F4','F4'],['F5','F5'],['F6','F6'],['F7','F7'],['F8','F8'],['F9','F9'],['F10','F10'],['F11','F11'],['F12','F12'],['PrintScreen','PrtSc'],['Delete','Del']],
+      [['Backquote','"','é'],['Digit1','1','!'],['Digit2','2',"'"],['Digit3','3','^ #'],['Digit4','4','+ $'],['Digit5','5','% ½'],['Digit6','6','&'],['Digit7','7','/ {'],['Digit8','8','( ['],['Digit9','9',') ]'],['Digit0','0','= }'],['Minus','*','? \\'],['Equal','-','_ |'],['Backspace','⟵ Geri',null,2]],
+      [['Tab','Tab ⇥',null,1.5],['KeyQ','Q','@'],['KeyW','W'],['KeyE','E','€'],['KeyR','R'],['KeyT','T'],['KeyY','Y'],['KeyU','U'],['KeyI','I'],['KeyO','O'],['KeyP','P'],['BracketLeft','Ğ','¨'],['BracketRight','Ü','~'],['Enter','Enter ↵',null,1.5]],
+      [['CapsLock','Caps Lock',null,1.75],['KeyA','A'],['KeyS','S'],['KeyD','D'],['KeyF','F'],['KeyG','G'],['KeyH','H'],['KeyJ','J'],['KeyK','K'],['KeyL','L'],['Semicolon','Ş','´'],['Quote','İ'],['Backslash',',',';  `'],['Enter','↵',null,1.25]],
+      [['ShiftLeft','⇧ Shift',null,1.25],['IntlBackslash','<','> |'],['KeyZ','Z'],['KeyX','X'],['KeyC','C'],['KeyV','V'],['KeyB','B'],['KeyN','N'],['KeyM','M'],['Comma','Ö'],['Period','Ç'],['Slash','.',':'],['ShiftRight','⇧ Shift',null,2.75]],
+      [['ControlLeft','Ctrl',null,1.25],['@Fn','Fn'],['MetaLeft','⊞ Win',null,1.25],['AltLeft','Alt',null,1.25],['Space','Boşluk',null,4.75],['AltRight','Alt Gr',null,1.25],['ControlRight','Ctrl',null,1.25],['ArrowLeft','←'],['@UpDown'],['ArrowRight','→']]
+    ];
+    var EXTRA = [['Insert','Insert'],['Home','Home'],['End','End'],['PageUp','PgUp'],['PageDown','PgDn'],['ContextMenu','Menü ☰'],['Pause','Pause'],['ScrollLock','Scroll Lock'],['MetaRight','⊞ Win (sağ)']];
+    var NUMPAD = [['NumLock','Num'],['NumpadDivide','/'],['NumpadMultiply','*'],['NumpadSubtract','-'],
+      ['Numpad7','7'],['Numpad8','8'],['Numpad9','9'],['NumpadAdd','+'],
+      ['Numpad4','4'],['Numpad5','5'],['Numpad6','6'],['NumpadEnter','Enter'],
+      ['Numpad1','1'],['Numpad2','2'],['Numpad3','3'],['NumpadDecimal',','],
+      ['Numpad0','0']];
+
+    // Düzenlere göre tuş yazıları (yalnızca TR Q'dan farklı olan tuşlar)
+    var LAYOUTS = {
+      us: {Backquote:['`','~'],Digit1:['1','!'],Digit2:['2','@'],Digit3:['3','#'],Digit4:['4','$'],Digit5:['5','%'],Digit6:['6','^'],Digit7:['7','&'],Digit8:['8','*'],Digit9:['9','('],Digit0:['0',')'],
+        Minus:['-','_'],Equal:['=','+'],KeyQ:['Q',''],KeyE:['E',''],BracketLeft:['[','{'],BracketRight:[']','}'],Semicolon:[';',':'],Quote:["'",'"'],Backslash:['\\','|'],
+        IntlBackslash:['\\','ISO'],Comma:[',','<'],Period:['.','>'],Slash:['/','?']},
+      de: {Backquote:['^','°'],Digit1:['1','!'],Digit2:['2','"'],Digit3:['3','§'],Digit4:['4','$'],Digit5:['5','%'],Digit6:['6','&'],Digit7:['7','/ {'],Digit8:['8','( ['],Digit9:['9',') ]'],Digit0:['0','= }'],
+        Minus:['ß','? \\'],Equal:['´','`'],KeyQ:['Q','@'],KeyE:['E','€'],BracketLeft:['Ü',''],BracketRight:['+','* ~'],Semicolon:['Ö',''],Quote:['Ä',''],Backslash:['#',"'"],
+        IntlBackslash:['<','> |'],KeyY:['Z',''],KeyZ:['Y',''],Comma:[',',';'],Period:['.',':'],Slash:['-','_']}
+    };
+    var layout = 'tr';
+
+    var keyEls = {};     // code -> [elements]
+    var keySpans = {};   // code -> [{a,b}]
+    var baseLbl = {};    // code -> [ana, ikincil] (TR Q)
+    var labels = {};     // code -> görünen ad
+    var group = {};      // code -> 'main' | 'extra' | 'numpad'
+    var tested = {};     // code -> true
+    var excluded = {};   // code -> true (cihazda yok)
+    var autoExcluded = {};
+    var down = {};
+
+    function makeKey(def, cls){
+      var code = def[0], el = document.createElement('div');
+      el.className = 'k' + (cls ? ' ' + cls : '');
+      if(def[3]) el.style.setProperty('--w', def[3]);
+      var a = document.createElement('span'); a.textContent = def[1]; el.appendChild(a);
+      var b = document.createElement('span'); b.className = 's'; b.textContent = def[2] || '';
+      if(!def[2]) b.style.display = 'none';
+      el.appendChild(b);
+      if(code.charAt(0) === '@'){
+        el.classList.add('na');
+        el.title = 'Bu tuş tarayıcıya sinyal göndermez; işlevine bakarak kontrol edin.';
+        return el;
+      }
+      el.setAttribute('data-code', code);
+      (keyEls[code] = keyEls[code] || []).push(el);
+      (keySpans[code] = keySpans[code] || []).push({a:a, b:b});
+      if(!baseLbl[code]) baseLbl[code] = [def[1], def[2] || ''];
+      if(!labels[code]) labels[code] = String(def[1]).replace(/[⟵⇥↵⇧⊞☰]/g,'').replace(/^\s+|\s+$/g,'') || code;
+      el.addEventListener('dblclick', function(){
+        if(excluded[code]) delete excluded[code]; else excluded[code] = true;
+        delete autoExcluded[code];
+        paint(code); update();
+      });
+      return el;
+    }
+
+    var kb = document.getElementById('kb');
+    R.forEach(function(row, ri){
+      var r = document.createElement('div'); r.className = 'row';
+      row.forEach(function(def){
+        if(def[0] === '@UpDown'){
+          var c = document.createElement('div'); c.className = 'col';
+          c.appendChild(makeKey(['ArrowUp','↑']));
+          c.appendChild(makeKey(['ArrowDown','↓']));
+          group.ArrowUp = group.ArrowDown = 'main';
+          r.appendChild(c); return;
+        }
+        var el = makeKey(def, ri === 0 ? 'f' : '');
+        if(def[0].charAt(0) !== '@') group[def[0]] = 'main';
+        r.appendChild(el);
+      });
+      kb.appendChild(r);
+    });
+    labels.Enter = 'Enter';
+    var ex = document.getElementById('extra');
+    EXTRA.forEach(function(d){ ex.appendChild(makeKey(d)); group[d[0]] = 'extra'; });
+    var np = document.getElementById('numpad');
+    NUMPAD.forEach(function(d){ np.appendChild(makeKey(d)); group[d[0]] = 'numpad'; labels[d[0]] = 'Num ' + d[1]; });
+    // Sol/sağ ayrımı olan tuşlara açık adlar
+    labels.ShiftLeft = 'Sol Shift'; labels.ShiftRight = 'Sağ Shift';
+    labels.ControlLeft = 'Sol Ctrl'; labels.ControlRight = 'Sağ Ctrl';
+    labels.AltLeft = 'Alt'; labels.AltRight = 'Alt Gr'; labels.MetaLeft = 'Win';
+    labels.Backspace = 'Geri silme'; labels.Tab = 'Tab'; labels.Space = 'Boşluk';
+    labels.ArrowUp = '↑'; labels.ArrowDown = '↓'; labels.ArrowLeft = '←'; labels.ArrowRight = '→';
+
+    function setLayout(name){
+      layout = name;
+      var codes = {};
+      Object.keys(LAYOUTS.us).concat(Object.keys(LAYOUTS.de)).forEach(function(c){ codes[c] = true; });
+      Object.keys(codes).forEach(function(code){
+        var l = (name !== 'tr' && LAYOUTS[name][code]) || baseLbl[code];
+        if(!l) return;
+        (keySpans[code] || []).forEach(function(sp){
+          sp.a.textContent = l[0];
+          sp.b.textContent = l[1] || '';
+          sp.b.style.display = l[1] ? '' : 'none';
+        });
+        if(group[code] === 'main') labels[code] = l[0];
+      });
+      if(name === 'us'){ labels.AltRight = 'Sağ Alt'; } else { labels.AltRight = 'Alt Gr'; }
+      (keySpans.AltRight || []).forEach(function(sp){ sp.a.textContent = name === 'us' ? 'Alt' : 'Alt Gr'; });
+      // ANSI (US) klavyelerde Shift yanındaki < tuşu yoktur
+      if(name === 'us'){ if(!excluded.IntlBackslash && !tested.IntlBackslash){ excluded.IntlBackslash = true; autoExcluded.IntlBackslash = true; } }
+      else if(autoExcluded.IntlBackslash){ delete excluded.IntlBackslash; delete autoExcluded.IntlBackslash; }
+      paint('IntlBackslash');
+      Array.prototype.forEach.call(document.querySelectorAll('#lay button'), function(b){
+        b.classList.toggle('on', b.getAttribute('data-lay') === name);
+      });
+      update();
+    }
+    Array.prototype.forEach.call(document.querySelectorAll('#lay button'), function(b){
+      b.addEventListener('click', function(){ setLayout(b.getAttribute('data-lay')); });
+    });
+
+    var npChk = document.getElementById('npChk');
+    npChk.addEventListener('change', function(){ np.classList.toggle('on', npChk.checked); update(); });
+
+    function counted(code){
+      var g = group[code];
+      if(excluded[code]) return false;
+      if(g === 'main') return true;
+      if(g === 'numpad') return npChk.checked;
+      return false; // ek tuşlar yalnızca basılırsa gösterilir, sayıma girmez
+    }
+
+    function paint(code){
+      (keyEls[code] || []).forEach(function(el){
+        el.classList.toggle('done', !!tested[code]);
+        el.classList.toggle('down', !!down[code]);
+        el.classList.toggle('off', !!excluded[code]);
+      });
+    }
+
+    function update(){
+      var total = 0, ok = 0, missing = [];
+      Object.keys(group).forEach(function(c){
+        if(!counted(c)) return;
+        total++;
+        if(tested[c]) ok++; else missing.push(c);
+      });
+      document.getElementById('count').innerHTML = ok + ' / ' + total + ' <small>tuş test edildi</small>';
+      document.getElementById('prog').style.width = (total ? (ok / total * 100) : 0) + '%';
+      var u = document.getElementById('untested');
+      u.innerHTML = '';
+      if(!missing.length){
+        var s = document.createElement('div'); s.className = 'allok'; s.textContent = 'Tüm tuşlar test edildi.'; u.appendChild(s);
+      } else {
+        missing.forEach(function(c){ var s2 = document.createElement('span'); s2.textContent = labels[c] || c; u.appendChild(s2); });
+      }
+    }
+
+    var logArr = [];
+    function log(code, key){
+      var name = labels[code] || key || code || '?';
+      logArr.unshift({n:name, code:code || '(kod yok)', key:key});
+      if(logArr.length > 14) logArr.pop();
+      var l = document.getElementById('log');
+      l.innerHTML = '';
+      logArr.forEach(function(x){
+        var s = document.createElement('span');
+        var b = document.createElement('b'); b.textContent = x.n;
+        s.appendChild(b);
+        s.appendChild(document.createTextNode(' ' + x.code + (x.key && x.key !== x.n && x.key.length < 16 ? ' · ' + x.key : '')));
+        l.appendChild(s);
+      });
+    }
+
+    function mark(code){
+      if(!code) return;
+      if(!group[code]){
+        // Listede olmayan tuş (ör. medya tuşu) — ek tuşlar alanına ekle
+        var d = [code, code.replace(/^(Audio|Media|Browser|Launch)/,'')];
+        ex.appendChild(makeKey(d)); group[code] = 'extra';
+      }
+      tested[code] = true;
+    }
+
+    // ---- e.code yoksa (eski Edge vb.) keyCode/key ile fiziksel konumu tahmin et ----
+    var KC = {8:'Backspace',9:'Tab',13:'Enter',19:'Pause',20:'CapsLock',27:'Escape',32:'Space',33:'PageUp',34:'PageDown',35:'End',36:'Home',
+      37:'ArrowLeft',38:'ArrowUp',39:'ArrowRight',40:'ArrowDown',44:'PrintScreen',45:'Insert',46:'Delete',91:'MetaLeft',92:'MetaRight',93:'ContextMenu',
+      106:'NumpadMultiply',107:'NumpadAdd',109:'NumpadSubtract',110:'NumpadDecimal',111:'NumpadDivide',144:'NumLock',145:'ScrollLock',
+      186:'Semicolon',187:'Equal',188:'Comma',189:'Minus',190:'Period',191:'Slash',192:'Backquote',219:'BracketLeft',220:'Backslash',221:'BracketRight',222:'Quote',226:'IntlBackslash'};
+    var NUMLOC = {45:'Numpad0',35:'Numpad1',40:'Numpad2',34:'Numpad3',37:'Numpad4',12:'Numpad5',39:'Numpad6',36:'Numpad7',38:'Numpad8',33:'Numpad9',46:'NumpadDecimal',13:'NumpadEnter'};
+    var KEYMAP = {
+      tr: {'"':'Backquote','é':'Backquote','*':'Minus','?':'Minus','-':'Equal','_':'Equal','ğ':'BracketLeft','Ğ':'BracketLeft','ü':'BracketRight','Ü':'BracketRight',
+        'ş':'Semicolon','Ş':'Semicolon','i':'Quote','İ':'Quote','ı':'KeyI','I':'KeyI',',':'Backslash',';':'Backslash','ö':'Comma','Ö':'Comma','ç':'Period','Ç':'Period',
+        '.':'Slash',':':'Slash','<':'IntlBackslash','>':'IntlBackslash'},
+      de: {'^':'Backquote','°':'Backquote','ß':'Minus','?':'Minus','´':'Equal','`':'Equal','ü':'BracketLeft','Ü':'BracketLeft','+':'BracketRight','*':'BracketRight','~':'BracketRight',
+        'ö':'Semicolon','Ö':'Semicolon','ä':'Quote','Ä':'Quote','#':'Backslash',"'":'Backslash','z':'KeyY','Z':'KeyY','y':'KeyZ','Y':'KeyZ',
+        ',':'Comma',';':'Comma','.':'Period',':':'Period','-':'Slash','_':'Slash','<':'IntlBackslash','>':'IntlBackslash'}
+    };
+    function codeOf(e){
+      if(e.code && e.code !== 'Unidentified') return e.code;
+      var kc = e.keyCode || e.which || 0, loc = e.location || 0, k = e.key;
+      if(loc === 3 && NUMLOC[kc]) return NUMLOC[kc];
+      if(kc === 16) return loc === 2 ? 'ShiftRight' : 'ShiftLeft';
+      if(kc === 17) return loc === 2 ? 'ControlRight' : 'ControlLeft';
+      if(kc === 18) return loc === 2 ? 'AltRight' : 'AltLeft';
+      if(loc !== 3 && k && k.length === 1 && KEYMAP[layout] && KEYMAP[layout][k]) return KEYMAP[layout][k];
+      if(kc >= 65 && kc <= 90) return 'Key' + String.fromCharCode(kc);
+      if(kc >= 48 && kc <= 57) return 'Digit' + (kc - 48);
+      if(kc >= 96 && kc <= 105) return 'Numpad' + (kc - 96);
+      if(kc >= 112 && kc <= 123) return 'F' + (kc - 111);
+      return KC[kc] || '';
+    }
+
+    function press(code, key, repeat){
+      mark(code);
+      if(code) down[code] = true;
+      paint(code); update();
+      if(!repeat) log(code, key);
+    }
+
+    // AltGr, Windows'ta önce sahte bir Sol Ctrl basışı üretir; Sol Ctrl kısa süre bekletilip AltGr gelirse yok sayılır
+    var pendingCtrl = null, lastAltGr = 0;
+    function altGrNear(){ return !!down.AltRight || (Date.now() - lastAltGr < 80); }
+    window.addEventListener('keydown', function(e){
+      var code = codeOf(e);
+      // Sayfada giriş alanı yok; varsayılan davranışları (F5, F11, Alt+←, Ctrl+P ...) engelle
+      e.preventDefault();
+      if(code === 'AltRight') lastAltGr = Date.now();
+      if(code === 'ControlLeft' && e.repeat && altGrNear()) return; // AltGr basılı tutuluyor
+      if(code === 'ControlLeft' && !e.repeat){
+        var key = e.key;
+        clearTimeout(pendingCtrl ? pendingCtrl.t : 0);
+        pendingCtrl = {t: setTimeout(function(){ pendingCtrl = null; press('ControlLeft', key, false); }, 40)};
+        return;
+      }
+      if(code === 'AltRight' && pendingCtrl){ clearTimeout(pendingCtrl.t); pendingCtrl = null; }
+      press(code, e.key, e.repeat);
+    }, true);
+
+    window.addEventListener('keyup', function(e){
+      var code = codeOf(e);
+      e.preventDefault();
+      if(code === 'AltRight') lastAltGr = Date.now();
+      if(code === 'ControlLeft' && altGrNear()){ // AltGr'nin ürettiği sahte Sol Ctrl bırakışı
+        if(pendingCtrl){ clearTimeout(pendingCtrl.t); pendingCtrl = null; }
+        delete down.ControlLeft; paint('ControlLeft'); return;
+      }
+      if(code === 'ControlLeft' && pendingCtrl){ // çok hızlı bas-bırak
+        clearTimeout(pendingCtrl.t); pendingCtrl = null; press('ControlLeft', e.key, false);
+      }
+      if(code && !tested[code]){ mark(code); log(code, e.key); } // PrintScreen yalnızca keyup üretir
+      delete down[code];
+      // AltGr: Windows sanal Sol Ctrl de üretir
+      if(code === 'AltRight'){ delete down.ControlLeft; paint('ControlLeft'); }
+      paint(code); update();
+    }, true);
+
+    // ---- Odak durumu: pencere odakta değilse tuşlar sayfaya ulaşmaz ----
+    var focusHint = document.getElementById('focusHint');
+    function setFocusHint(show){ focusHint.classList.toggle('show', !!show); }
+    window.addEventListener('blur', function(){
+      var codes = Object.keys(down); down = {};
+      codes.forEach(paint);
+      setFocusHint(true);
+    });
+    window.addEventListener('focus', function(){ setFocusHint(false); });
+    document.addEventListener('visibilitychange', function(){ if(!document.hidden && document.hasFocus) setFocusHint(!document.hasFocus()); });
+    function checkFocus(){ try{ if(document.hasFocus) setFocusHint(!document.hasFocus()); }catch(e){} }
+    checkFocus();
+    setTimeout(checkFocus, 600);
+    // Tıklama / dokunma odak getirir
+    document.addEventListener('mousedown', function(){ setFocusHint(false); }, true);
+
+    // Fare/touchpad geri-ileri düğmeleri sayfadan çıkarmasın
+    ['mousedown','mouseup','pointerdown','pointerup','auxclick'].forEach(function(t){
+      window.addEventListener(t, function(e){ if(e.button === 3 || e.button === 4) e.preventDefault(); }, true);
+    });
+
+    document.getElementById('resetKb').addEventListener('click', function(e){
+      tested = {}; down = {}; logArr = [];
+      Object.keys(keyEls).forEach(paint);
+      document.getElementById('log').innerHTML = '<span style="color:#9aa7b4">Henüz tuşa basılmadı.</span>';
+      update();
+      e.currentTarget.blur();
+    });
+    // Düğmeler Boşluk/Enter ile tetiklenmesin
+    Array.prototype.forEach.call(document.querySelectorAll('button'), function(b){
+      b.addEventListener('keydown', function(ev){ ev.preventDefault(); });
+      b.addEventListener('mouseup', function(){ b.blur(); });
+    });
+    update();
+
+    // ---------------- Touchpad ----------------
+    var pad = document.getElementById('pad');
+    var ctx = pad.getContext('2d');
+    var last = null, pressed = false, hue = 190;
+
+    function sizePad(){
+      var r = pad.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+      var w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
+      if(w === pad.width && h === pad.height){ ctx.setTransform(dpr,0,0,dpr,0,0); return; }
+      var img = null;
+      try{ if(pad.width && pad.height) img = ctx.getImageData(0,0,pad.width,pad.height); }catch(err){}
+      pad.width = w; pad.height = h;
+      ctx.setTransform(1,0,0,1,0,0);
+      if(img){ try{ ctx.putImageData(img,0,0); }catch(err2){} }
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+    }
+    sizePad();
+    var rsT = null;
+    window.addEventListener('resize', function(){ clearTimeout(rsT); rsT = setTimeout(sizePad, 120); });
+
+    var flashTimers = {};
+    function hit(t){
+      var el = document.querySelector('.ind [data-t="' + t + '"]');
+      if(!el) return;
+      el.classList.add('ok'); el.classList.add('flash');
+      clearTimeout(flashTimers[t]);
+      flashTimers[t] = setTimeout(function(){ el.classList.remove('flash'); }, 350);
+    }
+
+    function pos(e){ var r = pad.getBoundingClientRect(); return {x:e.clientX - r.left, y:e.clientY - r.top}; }
+
+    var P = window.PointerEvent ? 'pointer' : 'mouse';
+    pad.addEventListener(P + 'move', function(e){
+      var p = pos(e);
+      if(last){
+        ctx.strokeStyle = pressed ? '#facc15' : 'hsl(' + Math.round(hue) + ',85%,60%)';
+        ctx.lineWidth = pressed ? 4 : 2;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(last.x,last.y); ctx.lineTo(p.x,p.y); ctx.stroke();
+        hue = (hue + 0.4) % 360;
+        hit('move');
+        if(pressed) hit('drag');
+      }
+      last = p;
+    });
+    pad.addEventListener(P + 'leave', function(){ last = null; pressed = false; });
+    pad.addEventListener(P + 'down', function(e){
+      if(e.button === 0){ pressed = true; hit('left'); }
+      else if(e.button === 1){ hit('middle'); e.preventDefault(); }
+      else if(e.button === 2){ hit('right'); }
+    });
+    window.addEventListener(P + 'up', function(){ pressed = false; });
+    pad.addEventListener('mousedown', function(e){ if(e.button === 1) e.preventDefault(); });
+    pad.addEventListener('auxclick', function(e){ if(e.button === 1){ hit('middle'); e.preventDefault(); } });
+    pad.addEventListener('dblclick', function(){ hit('dbl'); });
+    pad.addEventListener('contextmenu', function(e){ e.preventDefault(); hit('right'); });
+    pad.addEventListener('wheel', function(e){
+      e.preventDefault();
+      if(e.ctrlKey){ hit('zoom'); return; }
+      if(Math.abs(e.deltaY) > 0) hit('vscroll');
+      if(Math.abs(e.deltaX) > 0 || (e.shiftKey && Math.abs(e.deltaY) > 0)) hit('hscroll');
+    }, {passive:false});
+    // Sayfa genelinde Ctrl+tekerlek yakınlaştırmasını engelle (touchpad kıstırma testi için)
+    window.addEventListener('wheel', function(e){ if(e.ctrlKey) e.preventDefault(); }, {passive:false});
+    // Safari tarzı jest olayları (varsa)
+    pad.addEventListener('gesturestart', function(e){ e.preventDefault(); hit('zoom'); });
+    // Dokunmatik ekranda iki parmak kıstırma
+    pad.addEventListener('touchstart', function(e){ if(e.touches && e.touches.length >= 2) hit('zoom'); }, {passive:true});
+
+    document.getElementById('clearPad').addEventListener('click', function(){
+      ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,pad.width,pad.height); ctx.restore();
+    });
+    document.getElementById('resetPad').addEventListener('click', function(){
+      Array.prototype.forEach.call(document.querySelectorAll('.ind div'), function(d){ d.classList.remove('ok'); d.classList.remove('flash'); });
+    });
+  }
+
+  try{ init(); }catch(e){ window.sayfaHatasi(e); }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kamera ve Mikrofon Testi</title>
+<script>
+/* Uyumluluk denetimi - bilerek eski (ES3) sözdizimiyle yazıldı */
+(function(){
+  var h = document.documentElement, ok = false;
+  try{
+    var c = window.CSS;
+    var css = !!(c && c.supports && (c.supports('--t', '0') || c.supports('(--t: 0)')));
+    ok = css && !!(window.Promise && window.addEventListener && document.querySelector && h.classList &&
+      Array.prototype.forEach && Object.keys && window.JSON && window.requestAnimationFrame);
+  }catch(e){ ok = false; }
+  if(ok){
+    h.className += ' ok';
+    try{ /* flex gap desteği (Chromium < 84 ve eski Edge'de yok) */
+      var f = document.createElement('div');
+      f.style.cssText = 'display:flex;flex-direction:column;row-gap:1px;position:absolute;visibility:hidden';
+      f.appendChild(document.createElement('div')); f.appendChild(document.createElement('div'));
+      h.appendChild(f);
+      if(f.scrollHeight !== 1) h.className += ' nogap';
+      h.removeChild(f);
+    }catch(e2){}
+  }
+  window.sayfaDestekli = ok;
+  window.sayfaHatasi = function(err){
+    try{
+      var el = document.getElementById('hata'); if(!el) return;
+      var m = ''; if(err){ m = err.message ? err.message : String(err); }
+      while(el.firstChild) el.removeChild(el.firstChild);
+      var b = document.createElement('b'); b.appendChild(document.createTextNode('Sayfada bir hata oluştu. '));
+      el.appendChild(b);
+      el.appendChild(document.createTextNode('Sayfayı yenileyin; sorun sürerse sayfayı Edge veya Chrome ile açın.' + (m ? ' (Ayrıntı: ' + m + ')' : '')));
+      el.style.display = 'block';
+    }catch(e){}
+  };
+  window.onerror = function(msg, src){
+    if(!ok) return;
+    if(msg && String(msg).indexOf('ResizeObserver') >= 0) return;
+    if(src && String(src).split('#')[0] !== String(location.href).split('#')[0]) return;
+    window.sayfaHatasi(msg);
+  };
+})();
+</script>
+<style>
+  :root{--bg:#0f141b;--card:#18202b;--line:#2a3544;--text:#e6edf3;--muted:#9aa7b4;--accent:#4ea1ff;--ok:#3ecf8e;--warn:#f5b942;--key:#222c39;}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#0f141b;background:var(--bg);color:#e6edf3;color:var(--text);font-family:"Segoe UI",system-ui,-apple-system,Arial,sans-serif;font-size:19px;line-height:1.5}
+  .wrap{max-width:1100px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:1.9rem;margin:0 0 4px}
+  h2{font-size:1.25rem;margin:0 0 12px;color:var(--accent)}
+  .sub{color:var(--muted);margin:0 0 20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin-bottom:18px}
+  .grid{display:grid;grid-template-columns:1.3fr 1fr;gap:18px}
+  @media (max-width:900px){.grid{grid-template-columns:1fr}}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+  html.nogap .row>*{margin:0 10px 10px 0}
+  select{font:inherit;font-size:1rem;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:#121922;color:var(--text);flex:1;min-width:200px;max-width:100%}
+  button{font:inherit;font-size:1rem;padding:10px 18px;border-radius:10px;border:1px solid var(--line);background:var(--key);color:var(--text);cursor:pointer}
+  button:hover:not(:disabled){border-color:var(--accent)}
+  button:disabled{opacity:.45;cursor:default}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#06121f;font-weight:600}
+  button.danger{background:#4a1d1d;border-color:#7f2d2d}
+  .video{position:relative;background:#05080c;border-radius:12px;border:1px solid var(--line);aspect-ratio:16/9;overflow:hidden;display:flex;align-items:center;justify-content:center}
+  @supports not (aspect-ratio:1/1){.video{height:0;padding-top:56.25%}.video video,.video .ph{position:absolute;left:0;top:0;width:100%;height:100%}.video .ph{display:flex;align-items:center;justify-content:center}}
+  video{width:100%;height:100%;object-fit:contain;transform:scaleX(-1);display:none}
+  video.on{display:block}
+  .ph{color:var(--muted);text-align:center;padding:20px}
+  .res{margin-top:10px;color:var(--muted)}
+  .res b{color:var(--text)}
+  .meter{height:34px;background:#0b1016;border-radius:10px;border:1px solid var(--line);overflow:hidden;position:relative}
+  .meter i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#22c55e 0%,#22c55e 60%,#facc15 80%,#ef4444 100%);background-size:100% 100%}
+  .meter s{position:absolute;top:0;bottom:0;width:3px;background:#fff;left:0;opacity:.8}
+  .lvl{display:flex;justify-content:space-between;color:var(--muted);font-size:.95rem;margin-top:6px}
+  .rec{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+  audio{width:100%;margin-top:10px}
+  .msg{padding:10px 14px;border-radius:10px;margin-top:12px;font-size:1rem;display:none}
+  .msg.show{display:block}
+  .msg.err{background:#3a1616;border:1px solid #7f2d2d;color:#fecaca}
+  .msg.info{background:#13283d;border:1px solid #24527d;color:#cfe6ff}
+  ul{margin:0;padding-left:22px}
+  li{margin:4px 0}
+  .hint{color:var(--muted);font-size:.95rem}
+  /* Uyumluluk kutuları (değişkensiz renkler: eski tarayıcıda da okunur) */
+  .unsup{display:block;max-width:820px;margin:24px auto;padding:18px 22px;border:2px solid #f5b942;border-radius:12px;background:#2a1f10;color:#ffffff;font-family:"Segoe UI",Arial,sans-serif;font-size:20px;line-height:1.5}
+  .unsup small{display:block;margin-top:6px;font-size:15px;color:#e5d3b0}
+  html.ok .unsup{display:none}
+  .app{display:none}
+  html.ok .app{display:block}
+  .hata{display:none;position:fixed;left:12px;right:12px;top:12px;z-index:1000;max-width:900px;margin:0 auto;padding:14px 18px;border:2px solid #ef4444;border-radius:12px;background:#3a1616;color:#fecaca;font-family:"Segoe UI",Arial,sans-serif;font-size:17px;line-height:1.45;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="unsup" id="unsup">Bu tarayıcı desteklenmiyor, sayfayı Edge veya Chrome ile aç.<small>Dosyaya sağ tıklayıp <b>Birlikte aç → Microsoft Edge</b> seçilebilir. JavaScript kapalıysa da bu mesaj görünür.</small></div>
+<div class="hata" id="hata" title="Kapatmak için tıklayın" onclick="this.style.display='none'"></div>
+<div class="wrap app">
+  <h1>Kamera ve Mikrofon Testi</h1>
+  <p class="sub">Tarayıcı izin isterse <b>İzin ver</b> seçeneğini kullanın. Test bitince <b>Cihazları serbest bırak</b> düğmesine basın.</p>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Kamera</h2>
+      <div class="row">
+        <select id="camSel"><option value="">Varsayılan kamera</option></select>
+        <button class="primary" id="camStart">Kamerayı aç</button>
+        <button id="camStop" disabled>Kapat</button>
+      </div>
+      <div class="video">
+        <video id="video" autoplay playsinline muted></video>
+        <div class="ph" id="camPh">Görüntü yok</div>
+      </div>
+      <div class="res" id="camRes"></div>
+      <div class="msg" id="camMsg"></div>
+    </div>
+
+    <div class="card">
+      <h2>Mikrofon</h2>
+      <div class="row">
+        <select id="micSel"><option value="">Varsayılan mikrofon</option></select>
+        <button class="primary" id="micStart">Mikrofonu aç</button>
+        <button id="micStop" disabled>Kapat</button>
+      </div>
+      <div class="meter"><i id="bar"></i><s id="peak"></s></div>
+      <div class="lvl"><span>Seviye: <b id="lvlTxt">—</b></span><span>Konuşun veya hafifçe alkışlayın</span></div>
+      <div class="rec">
+        <div class="row" id="recRow" style="margin-bottom:0">
+          <button id="recBtn" disabled>5 sn kaydet ve dinle</button>
+          <span id="recState" class="hint"></span>
+        </div>
+        <p class="hint" id="recNote" style="display:none;margin:0">Bu tarayıcıda ses kaydı özelliği yok. Mikrofonu seviye göstergesiyle kontrol edin veya Windows Ses Kaydedici uygulamasını kullanın.</p>
+        <audio id="player" controls style="display:none"></audio>
+      </div>
+      <div class="msg" id="micMsg"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="margin:0">
+      <button class="danger" id="releaseAll">Cihazları serbest bırak</button>
+      <span class="hint">Kamera ışığı sönmeli ve mikrofon kullanımı bitmelidir.</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Neye bakılır?</h2>
+    <ul>
+      <li>Görüntü net mi, renkler doğal mı, lens üzerinde leke veya çizik izi var mı?</li>
+      <li>Kamera açıkken yanındaki gösterge ışığı yanıyor mu?</li>
+      <li>Mikrofon seviyesi konuşmayla hareket ediyor mu? Kayıtta cızırtı veya kesilme var mı?</li>
+      <li>Birden fazla kamera veya mikrofon varsa listeden her birini ayrı ayrı deneyin.</li>
+    </ul>
+    <p class="hint">Kamera bu sayfada açılmazsa başlatıcıdaki <b>Windows Kamera uygulaması</b> seçeneğiyle de kontrol edebilirsiniz.</p>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  if(!window.sayfaDestekli) return;
+
+  function init(){
+    var $ = function(id){ return document.getElementById(id); };
+    var AC = window.AudioContext || window.webkitAudioContext;
+    var raFn = window.requestAnimationFrame, caFn = window.cancelAnimationFrame || clearTimeout;
+    var camStream = null, micStream = null, audioCtx = null, analyser = null, srcNode = null, raf = 0, peakVal = 0, peakHold = 0;
+    var recorder = null, recUrl = null, recTimer = null;
+    var camReq = 0, micReq = 0; // bekleyen izin isteklerini geçersiz kılmak için sayaç
+    var FALLBACK = ' Olmazsa başlatıcıdaki Windows Kamera uygulaması seçeneğini kullanın.';
+
+    // ---------- mediaDevices / eski getUserMedia uyarlaması ----------
+    var md = navigator.mediaDevices || null;
+    var legacy = navigator.getUserMedia || navigator.webkitGetUserMedia || navigator.mozGetUserMedia || navigator.msGetUserMedia;
+    function legacyGUM(c){ return new Promise(function(res, rej){ legacy.call(navigator, c, res, rej); }); }
+    var gum = null;
+    if(md && typeof md.getUserMedia === 'function'){ gum = function(c){ return md.getUserMedia(c); }; }
+    else if(legacy){ gum = legacyGUM; }
+
+    function msg(id, text, kind){
+      var el = $(id);
+      if(!text){ el.className = 'msg'; el.textContent = ''; return; }
+      el.className = 'msg show ' + (kind || 'err');
+      el.textContent = text;
+    }
+    function now(){ return (window.performance && performance.now) ? performance.now() : Date.now(); }
+
+    function errText(err, what){
+      var n = (err && err.name) || '', m = String((err && err.message) || '');
+      var setting = what === 'Kamera' ? 'Kamera' : 'Mikrofon';
+      if(n === 'NotAllowedError' || n === 'PermissionDeniedError'){
+        if(/system|sistem/i.test(m))
+          return what + ' erişimi Windows tarafından kapalı. Windows Ayarlar > Gizlilik ve güvenlik > ' + setting + ' bölümünde "' + setting + ' erişimi" ve "Masaüstü uygulamalarının erişmesine izin ver" seçeneklerini açıp tekrar deneyin.' + (what === 'Kamera' ? FALLBACK : '');
+        if(/dismiss/i.test(m))
+          return 'İzin penceresi kapatıldı. Düğmeye tekrar basıp açılan pencerede İzin ver seçeneğini kullanın.';
+        return what + ' izni verilmedi. Adres çubuğundaki kamera/mikrofon (veya kilit) simgesinden izni açıp sayfayı yenileyin. Windows Ayarlar > Gizlilik ve güvenlik > ' + setting + ' bölümünde masaüstü uygulamalarının erişimi kapalı olabilir.' + (what === 'Kamera' ? FALLBACK : '');
+      }
+      if(n === 'SecurityError')
+        return 'Tarayıcı bu sayfada ' + what.toLowerCase() + ' erişimine izin vermiyor (tarayıcı veya kurum ayarı). Sayfayı Edge veya Chrome ile açmayı deneyin.' + (what === 'Kamera' ? FALLBACK : '');
+      if(n === 'NotFoundError' || n === 'DevicesNotFoundError')
+        return what + ' bulunamadı. Aygıt Yöneticisi\'nde görünüyor mu, BIOS\'ta veya bir kısayol tuşuyla kapatılmış olabilir mi kontrol edin. Bazı cihazlarda kamerayı kapatan fiziksel bir kapak veya düğme vardır.';
+      if(n === 'NotReadableError' || n === 'TrackStartError' || n === 'AbortError')
+        return what + ' başka bir uygulama tarafından kullanılıyor olabilir. Kamera uygulaması, Teams, Zoom, Skype veya diğer tarayıcı pencerelerini kapatıp tekrar deneyin. Sorun sürerse sürücü kaynaklı olabilir.' + (what === 'Kamera' ? FALLBACK : '');
+      if(n === 'OverconstrainedError' || n === 'ConstraintNotSatisfiedError')
+        return 'Seçilen ' + what.toLowerCase() + ' istenen ayarlarla açılamadı. Listeden başka bir aygıt seçip tekrar deneyin.';
+      return what + ' başlatılamadı: ' + (n || '') + ' ' + m + (what === 'Kamera' ? FALLBACK : '');
+    }
+
+    // Kısıtlar sırayla denenir: ayar uyumsuzluğu veya aygıt başlatma hatasında daha basit kısıtla tekrar dene
+    function getMedia(list){
+      var i = 0;
+      function attempt(){
+        var p;
+        try{ p = gum(list[i]); }catch(e){ p = Promise.reject(e); }
+        return p.then(null, function(err){
+          var n = err && err.name;
+          var retry = n === 'OverconstrainedError' || n === 'ConstraintNotSatisfiedError' || n === 'TypeError' ||
+                      n === 'NotReadableError' || n === 'TrackStartError' || n === 'AbortError';
+          if(retry && i < list.length - 1){ i++; return attempt(); }
+          throw err;
+        });
+      }
+      return attempt();
+    }
+
+    if(!gum){
+      var t = 'Bu tarayıcı bu sayfada kamera/mikrofon erişimi sunmuyor. Sayfayı Edge veya Chrome ile açın.';
+      msg('camMsg', t + FALLBACK);
+      msg('micMsg', t);
+      $('camStart').disabled = true; $('micStart').disabled = true;
+    }
+
+    // ---------- Aygıt listesi ----------
+    function fillDevices(){
+      if(!md || typeof md.enumerateDevices !== 'function') return Promise.resolve();
+      var p;
+      try{ p = md.enumerateDevices(); }catch(e){ return Promise.resolve(); }
+      return p.then(function(list){
+        fill('camSel', list.filter(function(d){ return d.kind === 'videoinput'; }), 'Kamera');
+        fill('micSel', list.filter(function(d){ return d.kind === 'audioinput'; }), 'Mikrofon');
+      }, function(){});
+    }
+    function fill(selId, devs, base){
+      var sel = $(selId), cur = sel.value;
+      // İzin verilmeden önce aygıt kimlikleri ve adları boş gelebilir; o durumda yalnızca varsayılan seçenek kalır
+      var real = devs.filter(function(d){ return !!d.deviceId; });
+      sel.innerHTML = '';
+      var o;
+      if(!devs.length){
+        o = document.createElement('option'); o.value = ''; o.textContent = base + ' bulunamadı'; sel.appendChild(o); return;
+      }
+      if(!real.length){
+        o = document.createElement('option'); o.value = '';
+        o.textContent = 'Varsayılan ' + base.toLowerCase() + (devs.length > 1 ? ' (' + devs.length + ' aygıt; adlar izin sonrası görünür)' : '');
+        sel.appendChild(o); return;
+      }
+      real.forEach(function(d, i){
+        o = document.createElement('option');
+        o.value = d.deviceId;
+        o.textContent = d.label || (base + ' ' + (i + 1));
+        sel.appendChild(o);
+      });
+      if(cur && real.some(function(d){ return d.deviceId === cur; })) sel.value = cur;
+    }
+    if(md && md.addEventListener){ try{ md.addEventListener('devicechange', fillDevices); }catch(e){} }
+    fillDevices();
+
+    function stopTracks(s){
+      if(!s) return;
+      try{ (s.getTracks ? s.getTracks() : []).forEach(function(t){ try{ t.onended = null; t.stop(); }catch(e){} }); }catch(e2){}
+      try{ if(s.stop) s.stop(); }catch(e3){} // çok eski API
+    }
+
+    // ---------- Kamera ----------
+    function stopCam(){
+      camReq++;
+      stopTracks(camStream); camStream = null;
+      var v = $('video');
+      try{ v.pause(); }catch(e){}
+      try{ if('srcObject' in v) v.srcObject = null; }catch(e2){}
+      if(v.src){ try{ URL.revokeObjectURL(v.src); }catch(e3){} v.removeAttribute('src'); try{ v.load(); }catch(e4){} }
+      v.classList.remove('on');
+      $('camPh').style.display = ''; $('camPh').textContent = 'Görüntü yok';
+      $('camRes').innerHTML = '';
+      $('camStop').disabled = true;
+    }
+    function startCam(){
+      if(!gum) return;
+      stopCam(); msg('camMsg');
+      var my = camReq;
+      var id = $('camSel').value;
+      var hi = {width:{ideal:1920}, height:{ideal:1080}};
+      var list = id
+        ? [{video:{deviceId:{exact:id}, width:hi.width, height:hi.height}, audio:false}, {video:{deviceId:{exact:id}}, audio:false}, {video:true, audio:false}]
+        : [{video:hi, audio:false}, {video:true, audio:false}];
+      $('camPh').textContent = 'Kamera açılıyor… Tarayıcı izin isterse İzin ver seçeneğini kullanın.';
+      getMedia(list).then(function(s){
+        if(my !== camReq){ stopTracks(s); return; } // bu arada serbest bırakıldı veya yeniden başlatıldı
+        camStream = s;
+        var v = $('video');
+        if('srcObject' in v) v.srcObject = s; else v.src = URL.createObjectURL(s);
+        v.classList.add('on');
+        try{ var pp = v.play(); if(pp && typeof pp.then === 'function') pp.then(null, function(){}); }catch(e){}
+        $('camPh').style.display = 'none';
+        $('camStop').disabled = false;
+        var track = s.getVideoTracks()[0];
+        var showRes = function(){
+          var st = (track && track.getSettings) ? track.getSettings() : {};
+          var w = v.videoWidth || st.width, h = v.videoHeight || st.height;
+          $('camRes').innerHTML = 'Çözünürlük: <b>' + (w && h ? (w + ' × ' + h) : 'bilinmiyor') + '</b>' +
+            (st.frameRate ? ' &nbsp;·&nbsp; Kare hızı: <b>' + Math.round(st.frameRate) + ' fps</b>' : '') +
+            '<br>Aygıt: <b>' + escapeHtml((track && track.label) || '—') + '</b>';
+        };
+        v.onloadedmetadata = showRes; v.onresize = showRes;
+        if(id && track && track.getSettings && track.getSettings().deviceId && track.getSettings().deviceId !== id)
+          msg('camMsg', 'Seçilen kamera açılamadı; varsayılan kamera gösteriliyor.', 'info');
+        if(track) track.onended = function(){ if(camStream === s){ msg('camMsg', 'Kamera bağlantısı kesildi.'); stopCam(); } };
+        fillDevices();
+      }, function(err){
+        if(my !== camReq) return;
+        stopCam();
+        msg('camMsg', errText(err, 'Kamera'));
+      });
+    }
+    $('camStart').addEventListener('click', startCam);
+    $('camStop').addEventListener('click', stopCam);
+    $('camSel').addEventListener('change', function(){ if(camStream) startCam(); });
+
+    // ---------- Kayıt desteği ----------
+    var recMime = '', recOk = false;
+    try{
+      if(window.MediaRecorder){
+        if(typeof MediaRecorder.isTypeSupported === 'function'){
+          var cands = ['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus','audio/ogg','audio/mp4'];
+          for(var ci = 0; ci < cands.length; ci++){ if(MediaRecorder.isTypeSupported(cands[ci])){ recMime = cands[ci]; break; } }
+          recOk = !!recMime;
+        } else { recOk = true; }
+        // Oynatıcı bu biçimi çalamıyorsa kaydı gösterme
+        if(recOk && recMime){
+          var pl = $('player');
+          if(pl.canPlayType && !pl.canPlayType(recMime.split(';')[0])) recOk = false;
+        }
+      }
+    }catch(e){ recOk = false; }
+    if(!recOk){ $('recRow').style.display = 'none'; $('recNote').style.display = 'block'; }
+
+    // ---------- Mikrofon ----------
+    function ensureAudio(){
+      if(!AC) return null;
+      if(!audioCtx){ try{ audioCtx = new AC(); }catch(e){ audioCtx = null; return null; } }
+      if(audioCtx.state === 'suspended' && audioCtx.resume){
+        try{ var p = audioCtx.resume(); if(p && typeof p.then === 'function') p.then(null, function(){}); }catch(e2){}
+      }
+      return audioCtx;
+    }
+    function resetMeter(){
+      $('bar').style.width = '0'; $('peak').style.left = '0'; $('lvlTxt').textContent = '—';
+    }
+    function stopMic(){
+      micReq++;
+      caFn(raf);
+      if(recorder && recorder.state !== 'inactive'){ try{ recorder.stop(); }catch(e){} }
+      clearInterval(recTimer);
+      if(srcNode){ try{ srcNode.disconnect(); }catch(e2){} srcNode = null; }
+      analyser = null;
+      stopTracks(micStream); micStream = null;
+      resetMeter();
+      $('micStop').disabled = true; $('recBtn').disabled = true;
+    }
+    function startMic(){
+      if(!gum) return;
+      stopMic(); msg('micMsg');
+      var my = micReq;
+      // Ses bağlamı tıklama anında oluşturulur/sürdürülür (otomatik oynatma kuralı)
+      ensureAudio();
+      var id = $('micSel').value;
+      var raw = {echoCancellation:false, noiseSuppression:false, autoGainControl:false};
+      var list = id
+        ? [{audio:{deviceId:{exact:id}, echoCancellation:false, noiseSuppression:false, autoGainControl:false}, video:false}, {audio:{deviceId:{exact:id}}, video:false}, {audio:true, video:false}]
+        : [{audio:raw, video:false}, {audio:true, video:false}];
+      $('lvlTxt').textContent = 'izin bekleniyor…';
+      getMedia(list).then(function(s){
+        if(my !== micReq){ stopTracks(s); return; }
+        micStream = s;
+        $('lvlTxt').textContent = '—';
+        $('micStop').disabled = false;
+        $('recBtn').disabled = !recOk;
+        var ac = ensureAudio();
+        if(ac){
+          try{
+            analyser = ac.createAnalyser();
+            analyser.fftSize = 1024;
+            srcNode = ac.createMediaStreamSource(s);
+            srcNode.connect(analyser); // hoparlöre bağlanmaz (geri besleme olmaz)
+            meter();
+          }catch(e){
+            analyser = null;
+            msg('micMsg', 'Seviye göstergesi bu tarayıcıda çalışmadı; kayıt yapıp dinleyerek kontrol edin.', 'info');
+          }
+        } else {
+          msg('micMsg', 'Seviye göstergesi bu tarayıcıda desteklenmiyor; kayıt yapıp dinleyerek kontrol edin.', 'info');
+        }
+        var t = s.getAudioTracks()[0];
+        if(t) t.onended = function(){ if(micStream === s){ msg('micMsg', 'Mikrofon bağlantısı kesildi.'); stopMic(); } };
+        fillDevices();
+      }, function(err){
+        if(my !== micReq) return;
+        stopMic();
+        msg('micMsg', errText(err, 'Mikrofon'));
+      });
+    }
+    function meter(){
+      var useFloat = typeof analyser.getFloatTimeDomainData === 'function';
+      var buf = useFloat ? new Float32Array(analyser.fftSize) : new Uint8Array(analyser.fftSize);
+      var a = analyser, lastTxt = '';
+      (function loop(){
+        if(!micStream || analyser !== a) return;
+        var sum = 0, i, x;
+        if(useFloat){ a.getFloatTimeDomainData(buf); for(i = 0; i < buf.length; i++){ x = buf[i]; sum += x * x; } }
+        else { a.getByteTimeDomainData(buf); for(i = 0; i < buf.length; i++){ x = (buf[i] - 128) / 128; sum += x * x; } }
+        var rms = Math.sqrt(sum / buf.length);
+        var db = 20 * Math.log(rms || 1e-8) / Math.LN10;
+        var pct = Math.max(0, Math.min(100, (db + 60) / 60 * 100)); // -60 dB .. 0 dB
+        $('bar').style.width = pct + '%';
+        var tn = now();
+        if(pct > peakVal || tn - peakHold > 1200){ peakVal = pct; peakHold = tn; }
+        $('peak').style.left = 'calc(' + peakVal + '% - 3px)';
+        var txt = (db < -90 ? '-∞' : db.toFixed(0)) + ' dB';
+        if(txt !== lastTxt){ $('lvlTxt').textContent = txt; lastTxt = txt; }
+        raf = raFn(loop);
+      })();
+    }
+    function record(){
+      if(!micStream || !recOk) return;
+      var chunks = [], rec;
+      try{ rec = recMime ? new MediaRecorder(micStream, {mimeType: recMime}) : new MediaRecorder(micStream); }
+      catch(e){
+        try{ rec = new MediaRecorder(micStream); }
+        catch(e2){ msg('micMsg', 'Kayıt başlatılamadı: ' + (e2 && e2.message ? e2.message : e2)); return; }
+      }
+      recorder = rec;
+      rec.ondataavailable = function(e){ if(e.data && e.data.size) chunks.push(e.data); };
+      rec.onerror = function(){ clearInterval(recTimer); $('recState').textContent = 'Kayıt sırasında hata oluştu.'; $('recBtn').disabled = !micStream; };
+      rec.onstop = function(){
+        clearInterval(recTimer);
+        $('recBtn').disabled = !micStream;
+        if(!chunks.length){ $('recState').textContent = 'Kayıt alınamadı.'; return; }
+        if(recUrl){ try{ URL.revokeObjectURL(recUrl); }catch(e){} }
+        recUrl = URL.createObjectURL(new Blob(chunks, {type: rec.mimeType || recMime || 'audio/webm'}));
+        var p = $('player'); p.src = recUrl; p.style.display = '';
+        $('recState').textContent = 'Kayıt çalınıyor';
+        var pr; try{ pr = p.play(); }catch(e3){ pr = null; }
+        if(pr && typeof pr.then === 'function') pr.then(null, function(){ $('recState').textContent = 'Dinlemek için oynat düğmesine basın.'; });
+        p.onended = function(){ $('recState').textContent = 'Kayıt bitti. Tekrar dinleyebilirsiniz.'; };
+        p.onerror = function(){ $('recState').textContent = 'Kayıt bu tarayıcıda oynatılamadı.'; };
+      };
+      try{ rec.start(); }
+      catch(e4){ msg('micMsg', 'Kayıt başlatılamadı: ' + (e4 && e4.message ? e4.message : e4)); return; }
+      $('recBtn').disabled = true;
+      var left = 5;
+      $('recState').textContent = 'Kaydediliyor… ' + left;
+      clearInterval(recTimer);
+      recTimer = setInterval(function(){
+        left--;
+        if(left > 0){ $('recState').textContent = 'Kaydediliyor… ' + left; }
+        else { clearInterval(recTimer); if(rec.state !== 'inactive'){ try{ rec.stop(); }catch(e){} } }
+      }, 1000);
+    }
+    $('micStart').addEventListener('click', startMic);
+    $('micStop').addEventListener('click', stopMic);
+    $('micSel').addEventListener('change', function(){ if(micStream) startMic(); });
+    $('recBtn').addEventListener('click', record);
+
+    function releaseAll(){
+      stopCam(); stopMic();
+      var p = $('player');
+      try{ p.pause(); }catch(e){}
+      if(audioCtx){
+        var ac = audioCtx; audioCtx = null;
+        try{ var c = ac.close && ac.close(); if(c && typeof c.then === 'function') c.then(null, function(){}); }catch(e2){}
+      }
+    }
+    $('releaseAll').addEventListener('click', function(){
+      var was = !!(camStream || micStream);
+      releaseAll();
+      msg('camMsg');
+      msg('micMsg', was ? 'Kamera ve mikrofon serbest bırakıldı.' : 'Kamera ve mikrofon kullanımda değil; bekleyen istekler iptal edildi.', 'info');
+    });
+    window.addEventListener('pagehide', releaseAll);
+    window.addEventListener('beforeunload', releaseAll);
+
+    function escapeHtml(s){ return String(s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  }
+
+  try{ init(); }catch(e){ window.sayfaHatasi(e); }
+})();
+</script>
+</body>
+</html>

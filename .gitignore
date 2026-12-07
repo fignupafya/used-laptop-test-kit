@@ -1,0 +1,21 @@
+# Third-party tools are NOT redistributed: download them from the official sites
+# (see README) or with the built-in downloader.
+araclar/*
+!araclar/README.md
+satin_aldiktan_sonra/MemTest86/
+
+# Test reports contain device serial numbers and other personal data
+raporlar/
+
+# Safety net: never commit binaries or archives
+*.exe
+*.dll
+*.sys
+*.zip
+*.rar
+*.7z
+*.img
+*.iso
+DiskInfo.txt
+desktop.ini
+Thumbs.db

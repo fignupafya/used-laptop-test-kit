@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hoparlör Testi</title>
+<script>
+/* Uyumluluk denetimi - bilerek eski (ES3) sözdizimiyle yazıldı */
+(function(){
+  var h = document.documentElement, ok = false;
+  try{
+    var c = window.CSS;
+    var css = !!(c && c.supports && (c.supports('--t', '0') || c.supports('(--t: 0)')));
+    ok = css && !!(window.Promise && window.addEventListener && document.querySelector && h.classList &&
+      Array.prototype.forEach && Object.keys && window.JSON && window.requestAnimationFrame);
+  }catch(e){ ok = false; }
+  if(ok){
+    h.className += ' ok';
+    try{ /* flex gap desteği (Chromium < 84 ve eski Edge'de yok) */
+      var f = document.createElement('div');
+      f.style.cssText = 'display:flex;flex-direction:column;row-gap:1px;position:absolute;visibility:hidden';
+      f.appendChild(document.createElement('div')); f.appendChild(document.createElement('div'));
+      h.appendChild(f);
+      if(f.scrollHeight !== 1) h.className += ' nogap';
+      h.removeChild(f);
+    }catch(e2){}
+  }
+  window.sayfaDestekli = ok;
+  window.sayfaHatasi = function(err){
+    try{
+      var el = document.getElementById('hata'); if(!el) return;
+      var m = ''; if(err){ m = err.message ? err.message : String(err); }
+      while(el.firstChild) el.removeChild(el.firstChild);
+      var b = document.createElement('b'); b.appendChild(document.createTextNode('Sayfada bir hata oluştu. '));
+      el.appendChild(b);
+      el.appendChild(document.createTextNode('Sayfayı yenileyin; sorun sürerse sayfayı Edge veya Chrome ile açın.' + (m ? ' (Ayrıntı: ' + m + ')' : '')));
+      el.style.display = 'block';
+    }catch(e){}
+  };
+  window.onerror = function(msg, src){
+    if(!ok) return;
+    if(msg && String(msg).indexOf('ResizeObserver') >= 0) return;
+    if(src && String(src).split('#')[0] !== String(location.href).split('#')[0]) return;
+    window.sayfaHatasi(msg);
+  };
+})();
+</script>
+<style>
+  :root{--bg:#0f141b;--card:#18202b;--line:#2a3544;--text:#e6edf3;--muted:#9aa7b4;--accent:#4ea1ff;--ok:#3ecf8e;--warn:#f5b942;--key:#222c39;}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#0f141b;background:var(--bg);color:#e6edf3;color:var(--text);font-family:"Segoe UI",system-ui,-apple-system,Arial,sans-serif;font-size:19px;line-height:1.5}
+  .wrap{max-width:900px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:1.9rem;margin:0 0 4px}
+  h2{font-size:1.2rem;margin:0 0 12px;color:var(--accent)}
+  .sub{color:var(--muted);margin:0 0 20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin-bottom:18px}
+  .btns{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+  button{font:inherit;font-size:1.05rem;padding:14px 18px;border-radius:12px;border:1px solid var(--line);background:var(--key);color:var(--text);cursor:pointer}
+  button:hover{border-color:var(--accent)}
+  button:disabled{opacity:.45;cursor:default}
+  button.active{background:#163a5c;border-color:var(--accent)}
+  button.stop{background:#4a1d1d;border-color:#7f2d2d;width:100%;margin-top:14px;font-weight:600}
+  button.stop:hover{border-color:#f87171}
+  .spk{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:10px 6px}
+  .sp{flex:1;text-align:center}
+  .cone{width:120px;height:120px;margin:0 auto 8px;border-radius:50%;border:6px solid #334155;background:radial-gradient(circle,#1e293b 0 30%,#0b1016 31% 100%);transition:border-color .15s,box-shadow .15s}
+  .sp.on .cone{border-color:var(--ok);box-shadow:0 0 0 6px rgba(62,207,142,.18),0 0 40px rgba(62,207,142,.35);animation:pulse .5s infinite alternate}
+  @keyframes pulse{from{transform:scale(1)}to{transform:scale(1.05)}}
+  @media (prefers-reduced-motion:reduce){.sp.on .cone{animation:none}}
+  .sp span{font-size:1.1rem;color:var(--muted)}
+  .sp.on span{color:#eafff2;font-weight:600}
+  .status{text-align:center;font-size:1.25rem;min-height:1.6em;margin-top:6px}
+  .freq{text-align:center;font-size:2.2rem;font-weight:700;color:var(--accent);min-height:1.3em;font-variant-numeric:tabular-nums}
+  .vol{display:flex;align-items:center;gap:14px}
+  html.nogap .vol>*{margin-right:14px}
+  .vol input{flex:1;height:28px;accent-color:var(--accent)}
+  .vol b{min-width:3.5em;text-align:right;font-variant-numeric:tabular-nums}
+  ul{margin:0;padding-left:22px}
+  li{margin:4px 0}
+  .hint{color:var(--muted);font-size:.95rem}
+  .err{color:#fca5a5}
+  .info{color:#cfe6ff}
+  @media (max-width:520px){.cone{width:84px;height:84px}.freq{font-size:1.7rem}}
+  /* Uyumluluk kutuları (değişkensiz renkler: eski tarayıcıda da okunur) */
+  .unsup{display:block;max-width:820px;margin:24px auto;padding:18px 22px;border:2px solid #f5b942;border-radius:12px;background:#2a1f10;color:#ffffff;font-family:"Segoe UI",Arial,sans-serif;font-size:20px;line-height:1.5}
+  .unsup small{display:block;margin-top:6px;font-size:15px;color:#e5d3b0}
+  html.ok .unsup{display:none}
+  .app{display:none}
+  html.ok .app{display:block}
+  .hata{display:none;position:fixed;left:12px;right:12px;top:12px;z-index:1000;max-width:900px;margin:0 auto;padding:14px 18px;border:2px solid #ef4444;border-radius:12px;background:#3a1616;color:#fecaca;font-family:"Segoe UI",Arial,sans-serif;font-size:17px;line-height:1.45;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="unsup" id="unsup">Bu tarayıcı desteklenmiyor, sayfayı Edge veya Chrome ile aç.<small>Dosyaya sağ tıklayıp <b>Birlikte aç → Microsoft Edge</b> seçilebilir. JavaScript kapalıysa da bu mesaj görünür.</small></div>
+<div class="hata" id="hata" title="Kapatmak için tıklayın" onclick="this.style.display='none'"></div>
+<div class="wrap app">
+  <h1>Hoparlör Testi</h1>
+  <p class="sub">Sesler tarayıcıda üretilir; ses dosyası gerekmez. Önce sistem ses seviyesini orta düzeye getirin.</p>
+
+  <div class="card">
+    <div class="spk">
+      <div class="sp" id="spL"><div class="cone"></div><span>Sol hoparlör</span></div>
+      <div class="sp" id="spR"><div class="cone"></div><span>Sağ hoparlör</span></div>
+    </div>
+    <div class="status" id="status">Hazır</div>
+    <div class="freq" id="freq"></div>
+  </div>
+
+  <div class="card">
+    <h2>Testler</h2>
+    <div class="btns">
+      <button data-act="left">Sol kanal</button>
+      <button data-act="right">Sağ kanal</button>
+      <button data-act="both">İki kanal</button>
+      <button data-act="alt">Sol / sağ dönüşümlü</button>
+      <button data-act="sweep">Frekans taraması 100 Hz → 10 kHz</button>
+      <button data-act="bass">Bas tonu (60 Hz)</button>
+    </div>
+    <button class="stop" id="stopBtn">Durdur</button>
+  </div>
+
+  <div class="card">
+    <h2>Ses seviyesi</h2>
+    <div class="vol">
+      <span>Düşük</span>
+      <input type="range" id="vol" min="0" max="100" value="40">
+      <span>Yüksek</span>
+      <b id="volTxt">%40</b>
+    </div>
+    <p class="hint">Cızırtı ve titreşim kontrolü için seviyeyi kademeli artırın. Sistem ses seviyesi de sonucu etkiler.</p>
+  </div>
+
+  <div class="card">
+    <h2>Neye bakılır?</h2>
+    <ul>
+      <li>Sol kanal yalnızca soldan, sağ kanal yalnızca sağdan geliyor mu?</li>
+      <li>İki hoparlörün ses düzeyi birbirine yakın mı?</li>
+      <li>Frekans taramasında belirli bir noktada cızırtı, vızıltı veya kasa titreşimi oluşuyor mu?</li>
+      <li>Bas tonunda boğuk çatlama veya tıkırtı var mı?</li>
+      <li>Kulaklık girişi varsa kulaklık takıp aynı testleri tekrarlayın.</li>
+    </ul>
+    <p class="hint">Not: Bazı ince dizüstülerde hoparlörler tek kanallı (mono) çalışır veya birbirine çok yakındır; bu durumda sol/sağ ayrımı belirgin olmayabilir. Kanal ayrımını kulaklıkla kontrol etmek daha güvenilirdir.</p>
+  </div>
+  <p class="hint err" id="err"></p>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  if(!window.sayfaDestekli) return;
+
+  function init(){
+    var AC = window.AudioContext || window.webkitAudioContext;
+    var ctx = null, master = null, current = null, timers = [], raf = 0, monoWarned = false;
+    var spL = document.getElementById('spL'), spR = document.getElementById('spR');
+    var statusEl = document.getElementById('status'), freqEl = document.getElementById('freq');
+    var volEl = document.getElementById('vol'), volTxt = document.getElementById('volTxt');
+    var errEl = document.getElementById('err');
+    var raFn = window.requestAnimationFrame, caFn = window.cancelAnimationFrame || clearTimeout;
+
+    function setErr(text, kind){ errEl.textContent = text || ''; errEl.className = 'hint ' + (kind || 'err'); }
+
+    if(!AC){
+      setErr('Bu tarayıcı Web Audio API desteklemiyor. Sayfayı Edge veya Chrome ile açın.');
+      Array.prototype.forEach.call(document.querySelectorAll('[data-act]'), function(b){ b.disabled = true; });
+    }
+
+    function volValue(){ var v = volEl.value / 100; return v * v; } // algısal ölçek
+
+    // AudioContext yalnızca kullanıcı tıklamasıyla oluşturulur / sürdürülür (otomatik oynatma kuralı)
+    function ensure(){
+      if(!AC) return false;
+      if(!ctx){
+        try{ ctx = new AC(); }
+        catch(e){ ctx = null; setErr('Ses sistemi başlatılamadı: ' + (e && e.message ? e.message : e) + '. Bir ses çıkış aygıtı bağlı mı kontrol edin.'); return false; }
+        master = ctx.createGain();
+        master.gain.value = volValue();
+        master.connect(ctx.destination);
+        try{
+          if(!monoWarned && ctx.destination && ctx.destination.maxChannelCount === 1){
+            monoWarned = true;
+            setErr('Ses çıkışı tek kanal (mono) görünüyor: sol/sağ testleri iki hoparlörden de aynı duyulabilir.', 'info');
+          }
+        }catch(e2){}
+      }
+      if(ctx.state === 'suspended' && ctx.resume){
+        try{
+          var p = ctx.resume();
+          if(p && typeof p.then === 'function'){
+            p.then(function(){
+              if(ctx && ctx.state === 'suspended') setErr('Tarayıcı sesi henüz başlatmadı; düğmeye bir kez daha tıklayın.');
+            }, function(){ setErr('Tarayıcı sesi başlatmadı; düğmeye bir kez daha tıklayın.'); });
+          }
+        }catch(e3){}
+      }
+      return true;
+    }
+
+    volEl.addEventListener('input', function(){
+      volTxt.textContent = '%' + volEl.value;
+      if(master && ctx){ try{ master.gain.setTargetAtTime(volValue(), ctx.currentTime, 0.03); }catch(e){ master.gain.value = volValue(); } }
+    });
+    // Eski tarayıcılar 'input' yerine yalnızca 'change' gönderebilir
+    volEl.addEventListener('change', function(){
+      volTxt.textContent = '%' + volEl.value;
+      if(master) master.gain.value = volValue();
+    });
+
+    function setSpk(l, r){ spL.classList.toggle('on', l); spR.classList.toggle('on', r); }
+    function setActive(act){
+      Array.prototype.forEach.call(document.querySelectorAll('[data-act]'), function(b){
+        b.classList.toggle('active', b.getAttribute('data-act') === act);
+      });
+    }
+
+    function stop(){
+      timers.forEach(clearTimeout); timers = [];
+      caFn(raf);
+      if(current){
+        var c = current; current = null;
+        try{
+          var t = ctx.currentTime;
+          c.env.gain.cancelScheduledValues(t);
+          c.env.gain.setValueAtTime(c.env.gain.value, t);
+          c.env.gain.linearRampToValueAtTime(0, t + 0.05);
+          c.osc.stop(t + 0.07);
+        }catch(e){ try{ c.osc.stop(); }catch(e2){} }
+        setTimeout(function(){ try{ c.out.disconnect(); }catch(e3){} }, 200);
+      }
+      setSpk(false,false); setActive(null);
+      statusEl.textContent = 'Hazır'; freqEl.textContent = '';
+    }
+
+    // Kaydırıcı: StereoPannerNode varsa o, yoksa ChannelMerger ile eşit güçlü yönlendirme
+    function makePan(v){
+      if(ctx.createStereoPanner){
+        try{
+          var sp = ctx.createStereoPanner();
+          sp.pan.value = v;
+          return {input:sp, output:sp, set:function(x){ sp.pan.setTargetAtTime(x, ctx.currentTime, 0.02); }};
+        }catch(e){}
+      }
+      var inp = ctx.createGain(), gl = ctx.createGain(), gr = ctx.createGain(), m = ctx.createChannelMerger(2);
+      inp.connect(gl); inp.connect(gr);
+      gl.connect(m, 0, 0); gr.connect(m, 0, 1);
+      function gains(x){ var a = (x + 1) * Math.PI / 4; return [Math.cos(a), Math.sin(a)]; }
+      var g0 = gains(v); gl.gain.value = g0[0]; gr.gain.value = g0[1];
+      return {input:inp, output:m, set:function(x){
+        var g = gains(x), t = ctx.currentTime;
+        gl.gain.setTargetAtTime(g[0], t, 0.02); gr.gain.setTargetAtTime(g[1], t, 0.02);
+      }};
+    }
+
+    // Ton oluştur: pan -1 (sol) .. 1 (sağ)
+    function tone(freq, pan, type){
+      if(!ensure()) return null;
+      var osc = ctx.createOscillator();
+      osc.type = type || 'sine';
+      osc.frequency.value = freq;
+      var env = ctx.createGain();
+      env.gain.value = 0;
+      var p = makePan(pan);
+      osc.connect(env); env.connect(p.input); p.output.connect(master);
+      var t = ctx.currentTime;
+      env.gain.setValueAtTime(0, t);
+      env.gain.linearRampToValueAtTime(0.6, t + 0.05);
+      osc.start(t);
+      current = {osc:osc, env:env, pan:p, out:p.output};
+      return current;
+    }
+
+    function panTo(v){
+      if(current && current.pan) current.pan.set(v);
+      setSpk(v <= 0, v >= 0);
+    }
+
+    var actions = {
+      left: function(){ if(!tone(440, -1)) return; setSpk(true,false); statusEl.textContent = 'Çalıyor: Sol kanal'; freqEl.textContent = '440 Hz'; },
+      right: function(){ if(!tone(440, 1)) return; setSpk(false,true); statusEl.textContent = 'Çalıyor: Sağ kanal'; freqEl.textContent = '440 Hz'; },
+      both: function(){ if(!tone(440, 0)) return; setSpk(true,true); statusEl.textContent = 'Çalıyor: İki kanal'; freqEl.textContent = '440 Hz'; },
+      alt: function(){
+        if(!tone(523, -1)) return;
+        var side = -1;
+        statusEl.textContent = 'Çalıyor: Sol / sağ dönüşümlü';
+        freqEl.textContent = '523 Hz';
+        setSpk(true,false);
+        (function loop(){
+          timers.push(setTimeout(function(){
+            if(!current) return;
+            side = -side; panTo(side);
+            statusEl.textContent = 'Çalıyor: ' + (side < 0 ? 'Sol' : 'Sağ') + ' kanal';
+            loop();
+          }, 900));
+        })();
+      },
+      sweep: function(){
+        var c = tone(100, 0);
+        if(!c) return;
+        var dur = 12, t0 = ctx.currentTime, f0 = 100, f1 = 10000;
+        c.osc.frequency.setValueAtTime(f0, t0);
+        c.osc.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+        c.env.gain.setValueAtTime(0.6, t0 + dur - 0.1);
+        c.env.gain.linearRampToValueAtTime(0, t0 + dur);
+        c.osc.stop(t0 + dur + 0.05);
+        setSpk(true,true);
+        statusEl.textContent = 'Çalıyor: Frekans taraması (iki kanal)';
+        var lastTxt = '';
+        (function upd(){
+          if(!current || current !== c) return;
+          var el = ctx.currentTime - t0;
+          if(el >= dur){ stop(); statusEl.textContent = 'Tarama tamamlandı'; return; }
+          var f = f0 * Math.pow(f1 / f0, Math.max(0, el) / dur);
+          var txt = (f >= 1000 ? (f / 1000).toFixed(1) + ' kHz' : Math.round(f) + ' Hz');
+          if(txt !== lastTxt){ freqEl.textContent = txt; lastTxt = txt; }
+          raf = raFn(upd);
+        })();
+      },
+      bass: function(){ if(!tone(60, 0)) return; setSpk(true,true); statusEl.textContent = 'Çalıyor: Bas tonu (iki kanal)'; freqEl.textContent = '60 Hz'; }
+    };
+
+    Array.prototype.forEach.call(document.querySelectorAll('[data-act]'), function(b){
+      b.addEventListener('click', function(){
+        if(!AC) return;
+        var act = b.getAttribute('data-act');
+        stop();
+        setActive(act);
+        try{ actions[act](); }
+        catch(e){ stop(); setErr('Ses çalınamadı: ' + (e && e.message ? e.message : e)); }
+      });
+    });
+    document.getElementById('stopBtn').addEventListener('click', stop);
+    document.addEventListener('keydown', function(e){ if(e.key === 'Escape' || e.key === 'Esc') stop(); });
+    // Sekme gizlenince / sayfadan çıkılınca sesi kes
+    window.addEventListener('pagehide', stop);
+  }
+
+  try{ init(); }catch(e){ window.sayfaHatasi(e); }
+})();
+</script>
+</body>
+</html>

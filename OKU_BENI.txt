@@ -1,0 +1,93 @@
+﻿==============================================================
+  2. EL DİZÜSTÜ BİLGİSAYAR TEST ARAÇ SETİ - KULLANIM KILAVUZU
+==============================================================
+
+HAZIRLIK
+--------
+1. Bu klasörün TAMAMINI bir USB belleğe kopyalayın.
+   (Klasör yapısını değiştirmeyin; tek tek dosya kopyalamayın.)
+
+2. Önce kendi bilgisayarınızda eksiksiz bir prova yapın:
+   USB'yi takın, BASLAT.bat ile tüm adımları bir kez çalıştırın,
+   raporların oluştuğunu ve test sayfalarının açıldığını görün.
+   Böylece cihaz başında nelerle karşılaşacağınızı önceden bilirsiniz.
+
+3. KONTROL_LISTESI.html dosyasını telefonunuza da kopyalayabilirsiniz;
+   telefonun tarayıcısında açılır ve işaretleriniz telefonda saklanır.
+
+
+CİHAZ BAŞINDA
+-------------
+1. USB belleği test edilecek bilgisayara takın.
+
+2. USB içindeki BASLAT.bat dosyasına çift tıklayın.
+
+3. "Bu uygulamanın cihazınızda değişiklik yapmasına izin vermek
+   istiyor musunuz?" sorusuna EVET deyin (yönetici izni; donanım
+   bilgilerini okumak için gereklidir).
+
+4. Menü:
+     [1] Hızlı Tur
+     [2] Stres Turu
+     [3] Marka Donanım Testi (isteğe bağlı)
+     [4] Raporu Göster
+     [5] Çıkış
+
+5. Önce [1] Hızlı Tur seçeneğini çalıştırın. Adımlar sırasıyla:
+   Sistem bilgisi, Güvenlik (BIOS şifresi, Absolute/Computrace,
+   kurumsal kayıt, BitLocker, TPM, Secure Boot), Batarya, Disk
+   sağlığı (SSD ömrü dahil), Donanım hata geçmişi, Aygıt Yöneticisi,
+   Wi-Fi / Bluetooth, Ekran, Ekran parlaklığı, Klavye ve touchpad,
+   Ses, Kamera ve mikrofon, Şarj testi (adaptörü takıp çıkarma),
+   Fiziksel kontrol.
+
+6. Cihaz sahibi uygun görürse ardından [2] Stres Turu seçeneğini
+   çalıştırın (işlemci ve ekran kartı yük altında izlenir).
+
+7. [3] Marka Donanım Testi isteğe bağlıdır: üreticinin kendi
+   donanım testini bulur ve adım adım anlatır. Bazı markalarda
+   bilgisayarın yeniden başlatılması gerekir; bu yalnızca sizin
+   açık onayınızla yapılır, önce cihaz sahibine sorun. Sonuç aynı
+   rapora eklenir.
+
+8. Tüm raporlar USB bellekteki raporlar\ klasörüne kaydedilir.
+   RAPOR.html'nin en üstündeki "Öne çıkanlar" kutusu, UYARI ve
+   DİKKAT olarak işaretlenen bulguları bir arada gösterir.
+   Test edilen bilgisayarda kalıcı bir değişiklik yapılmaz.
+
+9. Fiziksel kontroller için KONTROL_LISTESI.html dosyasını açın
+   (bilgisayarda veya telefonda). Kasa, menteşe, portlar, şarj,
+   BIOS ve belgeler adım adım listelenmiştir.
+
+
+TEST SAYFALARI (_sistem\test_sayfalari\ klasöründe)
+---------------------------------------------------
+  ekran.html             : Ölü piksel, ışık sızması, renk geçişleri
+  klavye_touchpad.html   : Tüm tuşlar ve touchpad hareketleri
+  ses.html               : Sol / sağ hoparlör, frekans taraması, bas
+  kamera_mikrofon.html   : Kamera görüntüsü, mikrofon seviyesi, kayıt
+
+Sayfalar internet gerektirmez; Edge veya Chrome ile açılır.
+Kamera / mikrofon sayfası izin isterse "İzin ver" seçin.
+
+
+OLASI DURUMLAR
+--------------
+* Windows "S modu"nda ise BASLAT.bat ve araç programları çalışmaz.
+  Bu durumda yalnızca tarayıcı ile açılan HTML test sayfaları
+  ve KONTROL_LISTESI.html kullanılabilir.
+
+* Bir antivirüs programı veya Windows SmartScreen bir aracı
+  engellerse o adım atlanır, diğer adımlar devam eder. Raporda
+  hangi adımın yapılamadığı belirtilir.
+
+* Fn tuşu ve bazı özel tuşlar (ses, parlaklık) klavye test
+  sayfasında görünmez; işlevlerine bakarak kontrol edin.
+
+
+SATIN ALDIKTAN SONRA
+--------------------
+Bellek (RAM) testi, diskin tam yüzey taraması ve uzun batarya
+testi gibi uzun süren kontroller için satin_aldiktan_sonra\
+klasöründeki NASIL_YAPILIR.txt dosyasına bakın. Bu testler evde,
+acele etmeden yapılmak içindir.
